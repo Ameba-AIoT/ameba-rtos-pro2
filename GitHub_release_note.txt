@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: 106988ee941b2467ba054d2d09770f28cb4a496b
+* feat(video): [amebapro2] add video_i2c_write_raw and video_i2c_read_raw api
+
 SHA-1: 526c0da278f287ddd95afa18501cd72abb91429a
 * fix(wlan): [amebapro2] filter private/reserved ip for wowlan connectivity check
 
