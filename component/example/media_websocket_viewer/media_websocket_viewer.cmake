@@ -19,6 +19,7 @@ list(
     APPEND app_example_sources
     app_example.c
     example_websocket_viewer.c
+    example_websocket_av_viewer.c
 )
 
 list(TRANSFORM app_example_sources PREPEND ${CMAKE_CURRENT_LIST_DIR}/)

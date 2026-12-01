@@ -75,7 +75,8 @@ static FrameStats frame_stats = {0, 0, 0};
 #define FRAME_HEADER_SIZE (2)
 
 static inline int check_stream_id(int stream_id) {
-    if (stream_id >= AI_VIDEO_CHN_1 && stream_id < AI_VIDEO_CHN_NUM) {
+    // stream 0: H264 video ch1, stream 1: Audio (PCM)
+    if ((stream_id >= AI_VIDEO_CHN_1 && stream_id < AI_VIDEO_CHN_NUM) || stream_id == 1) {
         return 0;
     }
     return -1;
@@ -222,11 +223,39 @@ void *av_streaming(void* data)
                 //printf("--------------------------------------------------------------------\r\n");
             }
         }
-        
-        
 
-        if (h264_size == 0) {
-            vTaskDelay(5);
+        int audio_size = 0;
+        int total_audio_size = 0;
+        while (total_audio_size + 2048 < (int)bs_size) {
+            uint8_t *dst = (total_audio_size == 0) ? bitstream : (bitstream + total_audio_size - FRAME_HEADER_SIZE);
+            int recv_len = wsh264_recv_frame(1, dst, bs_size - total_audio_size);
+            if (recv_len <= FRAME_HEADER_SIZE) {
+                break;
+            }
+            if (total_audio_size == 0) {
+                total_audio_size = recv_len; // includes initial 2-byte 0x00 0xFF header
+            } else {
+                // Overwrite the 2-byte header of subsequent chunks so PCM samples are contiguous
+                memmove(bitstream + total_audio_size, dst + FRAME_HEADER_SIZE, recv_len - FRAME_HEADER_SIZE);
+                total_audio_size += (recv_len - FRAME_HEADER_SIZE);
+            }
+        }
+        if (total_audio_size > 0) {
+            audio_size = total_audio_size;
+            for (int i = 0; i < MAX_CLIENTS; i++) {
+                if (apps[i].conn != NULL && apps[i].state == STATE_STREAMING) {
+                    wsfs_status_t status = wsfs_connection_send_binary(apps[i].conn, bitstream, total_audio_size);
+                    if (status == WSFS_STATUS_INVALID_STATE) {
+                        apps[i].conn = NULL;
+                        apps[i].state = STATE_IDLE;
+                        apps[i].stream_mode = 0;
+                    }
+                }
+            }
+        }
+
+        if (h264_size == 0 && audio_size == 0) {
+            vTaskDelay(1);
             continue;
         }
 
@@ -296,9 +325,18 @@ static app_cmd_t app_cmd[] = {
 static void on_open(wsfs_connection_t *conn)
 {
 	printf("[wsfs_echo] connection opened from %s:%u\n",
-		   wsfs_connection_peer_ip(conn), 
+		   wsfs_connection_peer_ip(conn),
 		   wsfs_connection_peer_port(conn));
-	
+
+	// Stop any old stale streaming slots before assigning the new client
+	for (int j = 0; j < MAX_CLIENTS; j++) {
+		if (apps[j].conn != NULL && apps[j].conn != conn) {
+			apps[j].stream_mode = 0;
+			apps[j].state = STATE_IDLE;
+			apps[j].conn = NULL;
+		}
+	}
+
 	// Find available slot for new client
 	int i = 0;
 	for (i = 0; i < MAX_CLIENTS; i++) {
@@ -464,7 +502,8 @@ int init_h264_msgbuf(void)
 {
     bitstream = (uint8_t *)malloc(bs_size);
 
-    for (int i=0; i<AI_VIDEO_CHN_NUM; i++) {
+    // Video stream 0 (h264_queue[0]) + audio stream 1 (h264_queue[1])
+    for (int i=0; i<2; i++) {
         h264_queue[i].mbuffer = xMessageBufferCreate( h264MessageBufferSizeBytes );
         if( h264_queue[i].mbuffer == NULL || bitstream == NULL) {
             printf("Failed to create message buffer.\r\n");
@@ -519,19 +558,43 @@ int wsh264_send_frame(int stream_id, uint8_t *data_addr, uint32_t size)
         return -1;
     }
 
-    if (h264_queue[stream_id].mbuffer == NULL) return;
+    if (h264_queue[stream_id].mbuffer == NULL) return 0;
 
-    if (size > bs_size) {
+    int active_client = 0;
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        if (apps[i].conn != NULL && apps[i].state == STATE_STREAMING) {
+            active_client = 1;
+            break;
+        }
+    }
+    if (!active_client) return 0;
+
+    if (size > bs_size - FRAME_HEADER_SIZE) {
         printf("h264 frame size is too large: %lu bytes!!!\r\n", size);
         return -1;
     }
 
-    uint32_t xBytesSent = xMessageBufferSend( h264_queue[stream_id].mbuffer, ( void * ) data_addr, size, x5ms );
-    if( xBytesSent != size )
-    {
-        //printf("Failed to send data to message buffer. (h264)\r\n");
-		//return -1;
-		status = -1;
+    uint32_t xBytesSent;
+
+    if (stream_id == 1) {
+        static uint8_t audio_buf[320*1024];
+        if (size > bs_size - FRAME_HEADER_SIZE) {
+            return -1;
+        }
+        audio_buf[0] = 0x00;
+        audio_buf[1] = 0xFF;
+        memcpy(audio_buf + FRAME_HEADER_SIZE, data_addr, size);
+        xBytesSent = xMessageBufferSend( h264_queue[stream_id].mbuffer, ( void * ) audio_buf, size + FRAME_HEADER_SIZE, x5ms );
+        if( xBytesSent != (size + FRAME_HEADER_SIZE) )
+        {
+            status = -1;
+        }
+    } else {
+        xBytesSent = xMessageBufferSend( h264_queue[stream_id].mbuffer, ( void * ) data_addr, size, x5ms );
+        if( xBytesSent != size )
+        {
+            status = -1;
+        }
     }
 	websocket_viewer_frame_static(status);
 	return 0;
@@ -558,22 +621,18 @@ static void websocket_viewer_thread(void *param)
     wifi_set_powersave_mode(IPS_MODE_NONE, LPS_MODE_NONE);
 
     //create av streaming thread
-    pthread_t thread;
-    pthread_attr_t attr;
-    size_t stacksize;
-    pthread_attr_init(&attr);
-    pthread_attr_getstacksize(&attr, &stacksize);
-    stacksize *= 16;
-    pthread_attr_setstacksize(&attr, stacksize);
-    pthread_create(&thread, NULL, av_streaming, apps);
+    if (xTaskCreate((TaskFunction_t)av_streaming, ((const char *)"av_streaming"), 4096, apps, tskIDLE_PRIORITY + 2, NULL) != pdPASS) {
+        printf("\n\r%s xTaskCreate(av_streaming) failed", __FUNCTION__);
+        vTaskDelete(NULL);
+    }
 
-    // Initializing the HTTP server too early may cause the browser to crash when connecting, 
-	// as the video has not finished initializing yet. 
+    // Initializing the HTTP server too early may cause the browser to crash when connecting,
+	// as the video has not finished initializing yet.
 	// Therefore, we wait for the video to complete initialization before initializing the HTTP server.
 
     vTaskDelay(1000);
     start_httpd();
-    if (xTaskCreate(websocket_thread, ((const char *)"websocket_thread"), 4096, NULL, tskIDLE_PRIORITY + 1, NULL) != pdPASS) {
+    if (xTaskCreate(websocket_thread, ((const char *)"websocket_thread"), 4096, NULL, tskIDLE_PRIORITY + 2, NULL) != pdPASS) {
         printf("\n\r%s xTaskCreate(websocket_thread) failed", __FUNCTION__);
         vTaskDelete(NULL);
     }
@@ -586,7 +645,7 @@ void start_websocket_viewer(void)
 {
     init_h264_msgbuf();
 
-    if (xTaskCreate(websocket_viewer_thread, ((const char *)"websocket_viewer_thread"), 2048*16, NULL, tskIDLE_PRIORITY + 1, NULL) != pdPASS) {
+    if (xTaskCreate(websocket_viewer_thread, ((const char *)"websocket_viewer_thread"), 2048*16, NULL, tskIDLE_PRIORITY + 2, NULL) != pdPASS) {
          printf("\n\r%s xTaskCreate(websocket_viewer_thread) failed", __FUNCTION__);
     }
 }

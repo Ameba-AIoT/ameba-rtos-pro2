@@ -17,6 +17,10 @@ int webview_handle(void *p, void *input, void *output)
 	mm_queue_item_t *input_item = (mm_queue_item_t *)input;
 	if (input_item->type == AV_CODEC_ID_H264) {
 		wsh264_send_frame(0, (uint8_t *)input_item->data_addr, input_item->size);
+	} else if (input_item->type == AV_CODEC_ID_MP4A_LATM ||
+			   input_item->type == AV_CODEC_ID_PCM_RAW) {
+		// Audio (AAC-LATM / PCM16) goes to stream 1, web_service.c prepends 0x00 0xFF header
+		wsh264_send_frame(1, (uint8_t *)input_item->data_addr, input_item->size);
 	}
 	return ret;
 }
