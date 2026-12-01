@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.6.3)
 
+### check mbedtls version ###
+if("${mbedtls}" MATCHES "^mbedtls-4")
+	message(FATAL_ERROR "kvs_webrtc_v2_mmf does not support ${mbedtls} yet, please set mbedtls to mbedtls-2.16.6 or mbedtls-3.x in config.cmake")
+endif()
+
 option(ENABLE_STREAMING_LOOPBACK "Loopback the received frames to the remote peer" OFF)
 
 # Option to control linking with usrsctp

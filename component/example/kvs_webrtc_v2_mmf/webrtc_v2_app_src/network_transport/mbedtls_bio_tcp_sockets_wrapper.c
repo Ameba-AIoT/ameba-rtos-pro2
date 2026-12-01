@@ -24,7 +24,7 @@
 /* MbedTLS Bio TCP sockets wrapper include. */
 #include "mbedtls_bio_tcp_sockets_wrapper.h"
 
-#if !(MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100)
+#if !(MBEDTLS_VERSION_NUMBER >= 0x03000000)
 #include "threading_alt.h"
 #endif
 /**

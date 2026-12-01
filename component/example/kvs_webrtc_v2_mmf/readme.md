@@ -9,11 +9,12 @@
 	- Reference: https://github.com/awslabs/freertos-webrtc-reference-on-amebapro-for-amazon-kinesis-video-streams/tree/main/libraries
 
 ## Set mbedtls version
-- In KVS webrtc project, we have to use some function in mbedtls, we support mbedtls-2.16.6 or mbedtls-3.0.0
-- Set mbedtls version to 2.16.6 or 3.0.0 in `project/realtek_amebapro2_v0_example/GCC-RELEASE/config.cmake`
+- In KVS webrtc project, we have to use some function in mbedtls, we support mbedtls-2.16.6 or mbedtls-3.x (e.g. mbedtls-3.6.5)
+- Set mbedtls version to 2.16.6 or 3.6.5 in `project/realtek_amebapro2_v0_example/GCC-RELEASE/config.cmake`
     ```
-    set(mbedtls "mbedtls-2.16.6") or set(mbedtls "mbedtls-3.0.0")
+    set(mbedtls "mbedtls-2.16.6") or set(mbedtls "mbedtls-3.6.5")
     ```
+- Use a clean build directory after changing the mbedtls version
 
 ## Modify lwipopts.h
 - Modify lwipopts.h in `component/lwip/api/`
@@ -27,15 +28,16 @@
     #endif
     ```
 
-## Modify mbedtls-3.0.0/include/mbedtls/mbedtls_config.h
-For mbedtls-3.0.0, modify the following file
-- Modify mbedtls_config.h in `mbedtls-3.0.0/include/mbedtls/`
+## Modify mbedtls_config.h (mbedtls-3.x only)
+For mbedtls-3.x, modify the following file (take mbedtls-3.6.5 as an example)
+- Modify mbedtls_config.h in `component/ssl/mbedtls-3.6.5/include/mbedtls/`
     ```
     #define MBEDTLS_FS_IO
+    #define MBEDTLS_SSL_DTLS_SRTP
     ```
 
 ## Congiure the example
-- configure AWS key channel name in `component/example/kvs_webrtc_v2_mmf/webrtc_v2_src/demo_config/demo_config.h`
+- configure AWS key channel name in `component/example/kvs_webrtc_v2_mmf/webrtc_v2_app_src/demo_config/demo_config.h`
     ```
     /* Enter your AWS KVS key here */
     #define AWS_ACCESS_KEY_ID   "xxxxxxxxxx"
@@ -65,7 +67,7 @@ For mbedtls-3.0.0, modify the following file
 - User can refer the following links to set up webrtc with AWS-IoT credential
   - With AWS IoT Thing credentials, it can be managed more securely.(https://iotlabtpe.github.io/Amazon-KVS-WebRTC-WorkShop/lab/lab-4.html)
   - Script for generate iot credential: https://github.com/awslabs/amazon-kinesis-video-streams-webrtc-sdk-c/blob/master/scripts/generate-iot-credential.sh
-  - Configure the AWS Credential Certificate in `component/example/kvs_webrtc_v2_mmf/webrtc_v2_src/demo_config/demo_config.h`
+  - Configure the AWS Credential Certificate in `component/example/kvs_webrtc_v2_mmf/webrtc_v2_app_src/demo_config/demo_config.h`
   ```
     #define AWS_CREDENTIALS_ENDPOINT "xxxxxxxxxx"
     #define AWS_IOT_THING_NAME "xxxxxxxxxx"
@@ -133,32 +135,32 @@ For mbedtls-3.0.0, modify the following file
     [INFO][SigControll: GenerateWebSocketClientKey: 974] Base64 encode output length 24, original length 25
     [INFO][SigControll: tlsHandshake: 593] (Network connection 0x704bd8d0) TLS handshake successful.
     [INFO][SigControll: GenerateAcceptKey: 1015] Base64 encode output length 28, original length 29
-    [INFO][SigControll: Websocket_Connect: 1641] Successfully connect with WSS endpoint wss://m-96978bec.kinesisvideo.ap-east-1.amazonaws.com?X-Amz-ChannelARN=arn:aws:kinesisvideo:ap-east-1:553661462376:channel/webrtc_iot_thing_aws_demo/1772602328547.
+    [INFO][SigControll: Websocket_Connect: 1641] Successfully connect with WSS endpoint wss://m-xxxxxxxx.kinesisvideo.ap-east-1.amazonaws.com?X-Amz-ChannelARN=arn:aws:kinesisvideo:ap-east-1:xxxxxxxxxxxx:channel/xxxxxxxxxx/xxxxxxxxxxxxx.
     [INFO][SigControll: OnSignalingConnectionStateChange: 1457] Unblock signaling connection barrier.
     [INFO][SigControll: LogSignalingInfo: 367] ======================================== Channel Info ========================================
-    [INFO][SigControll: LogSignalingInfo: 368] Signaling Channel ARN: arn:aws:kinesisvideo:ap-east-1:553661462376:channel/webrtc_iot_thing_aws_demo/1772602328547
+    [INFO][SigControll: LogSignalingInfo: 368] Signaling Channel ARN: arn:aws:kinesisvideo:ap-east-1:xxxxxxxxxxxx:channel/xxxxxxxxxx/xxxxxxxxxxxxx
     [INFO][SigControll: LogSignalingInfo: 370] ======================================== Endpoints Info ========================================
-    [INFO][SigControll: LogSignalingInfo: 371] HTTPS Endpoint: https://r-5897be86.kinesisvideo.ap-east-1.amazonaws.com
-    [INFO][SigControll: LogSignalingInfo: 372] WSS Endpoint: wss://m-96978bec.kinesisvideo.ap-east-1.amazonaws.com
+    [INFO][SigControll: LogSignalingInfo: 371] HTTPS Endpoint: https://r-xxxxxxxx.kinesisvideo.ap-east-1.amazonaws.com
+    [INFO][SigControll: LogSignalingInfo: 372] WSS Endpoint: wss://m-xxxxxxxx.kinesisvideo.ap-east-1.amazonaws.com
     [INFO][SigControll: LogSignalingInfo: 373] WebRTC Endpoint: N/A
     [INFO][SigControll: LogSignalingInfo: 376] ======================================== Ice Server List ========================================
     [INFO][SigControll: LogSignalingInfo: 377] Ice Server Count: 2
     [INFO][SigControll: LogSignalingInfo: 380] ======================================== Ice Server[0] ========================================
     [INFO][SigControll: LogSignalingInfo: 381]     TTL (seconds): 300
-    [INFO][SigControll: LogSignalingInfo: 382]     User Name: 1773899174:djE6YXJuOmF3czpraW5lc2lzdmlkZW86YXAtZWFzdC0xOjU1MzY2MTQ2MjM3NjpjaGFubmVsL3dlYnJ0Y19pb3RfdGhpbmdfYXdzX2RlbW8vMTc3MjYwMjMyODU0Nw==
-    [INFO][SigControll: LogSignalingInfo: 383]     Password: 62uCDkJi5XtxzgS4d2ZJHAVjQEVAvgsyoXkLvj7NstI=
+    [INFO][SigControll: LogSignalingInfo: 382]     User Name: xxxxxxxxxx
+    [INFO][SigControll: LogSignalingInfo: 383]     Password: xxxxxxxxxx
     [INFO][SigControll: LogSignalingInfo: 384]     URI Count: 3
-    [INFO][SigControll: LogSignalingInfo: 388]         URI: turn:16-163-154-237.t-492ce24c.kinesisvideo.ap-east-1.amazonaws.com:443?transport=udp
-    [INFO][SigControll: LogSignalingInfo: 388]         URI: turns:16-163-154-237.t-492ce24c.kinesisvideo.ap-east-1.amazonaws.com:443?transport=udp
-    [INFO][SigControll: LogSignalingInfo: 388]         URI: turns:16-163-154-237.t-492ce24c.kinesisvideo.ap-east-1.amazonaws.com:443?transport=tcp
+    [INFO][SigControll: LogSignalingInfo: 388]         URI: turn:xx-xx-xx-xx.t-xxxxxxxx.kinesisvideo.ap-east-1.amazonaws.com:443?transport=udp
+    [INFO][SigControll: LogSignalingInfo: 388]         URI: turns:xx-xx-xx-xx.t-xxxxxxxx.kinesisvideo.ap-east-1.amazonaws.com:443?transport=udp
+    [INFO][SigControll: LogSignalingInfo: 388]         URI: turns:xx-xx-xx-xx.t-xxxxxxxx.kinesisvideo.ap-east-1.amazonaws.com:443?transport=tcp
     [INFO][SigControll: LogSignalingInfo: 380] ======================================== Ice Server[1] ========================================
     [INFO][SigControll: LogSignalingInfo: 381]     TTL (seconds): 300
-    [INFO][SigControll: LogSignalingInfo: 382]     User Name: 1773899174:djE6YXJuOmF3czpraW5lc2lzdmlkZW86YXAtZWFzdC0xOjU1MzY2MTQ2MjM3NjpjaGFubmVsL3dlYnJ0Y19pb3RfdGhpbmdfYXdzX2RlbW8vMTc3MjYwMjMyODU0Nw==
-    [INFO][SigControll: LogSignalingInfo: 383]     Password: tD2Af0OsvyjoPxI5JMdh8111vANMixuZv+onXLD6BQc=
+    [INFO][SigControll: LogSignalingInfo: 382]     User Name: xxxxxxxxxx
+    [INFO][SigControll: LogSignalingInfo: 383]     Password: xxxxxxxxxx
     [INFO][SigControll: LogSignalingInfo: 384]     URI Count: 3
-    [INFO][SigControll: LogSignalingInfo: 388]         URI: turn:16-163-149-36.t-492ce24c.kinesisvideo.ap-east-1.amazonaws.com:443?transport=udp
-    [INFO][SigControll: LogSignalingInfo: 388]         URI: turns:16-163-149-36.t-492ce24c.kinesisvideo.ap-east-1.amazonaws.com:443?transport=udp
-    [INFO][SigControll: LogSignalingInfo: 388]         URI: turns:16-163-149-36.t-492ce24c.kinesisvideo.ap-east-1.amazonaws.com:443?transport=tcp
+    [INFO][SigControll: LogSignalingInfo: 388]         URI: turn:xx-xx-xx-xx.t-xxxxxxxx.kinesisvideo.ap-east-1.amazonaws.com:443?transport=udp
+    [INFO][SigControll: LogSignalingInfo: 388]         URI: turns:xx-xx-xx-xx.t-xxxxxxxx.kinesisvideo.ap-east-1.amazonaws.com:443?transport=udp
+    [INFO][SigControll: LogSignalingInfo: 388]         URI: turns:xx-xx-xx-xx.t-xxxxxxxx.kinesisvideo.ap-east-1.amazonaws.com:443?transport=tcp
     [INFO][SigControll: SendWebsocketPing: 1267] wss ping ==>
     [INFO][SigControll: HandleWslayControlMessage: 176] <== wss pong
     ...

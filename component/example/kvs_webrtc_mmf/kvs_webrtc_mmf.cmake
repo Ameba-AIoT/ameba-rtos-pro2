@@ -1,4 +1,9 @@
 
+### check mbedtls version ###
+if("${mbedtls}" MATCHES "^mbedtls-4")
+	message(FATAL_ERROR "kvs_webrtc_mmf does not support ${mbedtls} yet, please set mbedtls to mbedtls-2.16.6 or mbedtls-3.x in config.cmake")
+endif()
+
 ### default option ###
 option(USE_DATA_CHANNEL "Use data channel" ON)
 

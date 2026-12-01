@@ -43,7 +43,7 @@
 
 /**  https://tools.ietf.org/html/rfc5764#section-4.1.2 */
 mbedtls_ssl_srtp_profile DTLS_SRTP_SUPPORTED_PROFILES[] = {
-#if ( MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100 )
+#if ( MBEDTLS_VERSION_NUMBER >= 0x03000000 )
     MBEDTLS_TLS_SRTP_AES128_CM_HMAC_SHA1_80,
     MBEDTLS_TLS_SRTP_AES128_CM_HMAC_SHA1_32,
     MBEDTLS_TLS_SRTP_UNSET,
@@ -262,7 +262,7 @@ static void DtlsSslContextFree( DtlsSSLContext_t * pSslContext )
     mbedtls_ctr_drbg_free( &( pSslContext->ctrDrbgContext ) );
 }
 /*-----------------------------------------------------------*/
-#if (MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100)
+#if (MBEDTLS_VERSION_NUMBER >= 0x03000000)
 int dtlsSessionKeyDerivationCallback( void * customData,
                                        mbedtls_ssl_key_export_type type,
                                        const unsigned char * pMasterSecret,
@@ -358,7 +358,7 @@ static int32_t setCredentials( DtlsSSLContext_t * pSslContext,
 
             if( mbedtlsError == 0 )
             {
-#if (MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100)
+#if (MBEDTLS_VERSION_NUMBER >= 0x03000000)
                 mbedtlsError = mbedtls_ssl_conf_dtls_srtp_protection_profiles( &pSslContext->config,
                                                                             DTLS_SRTP_SUPPORTED_PROFILES );
 #else
@@ -374,7 +374,7 @@ static int32_t setCredentials( DtlsSSLContext_t * pSslContext,
             }
             if( mbedtlsError == 0 )
             {
-#if (MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100)
+#if (MBEDTLS_VERSION_NUMBER >= 0x03000000)
                 mbedtls_ssl_set_export_keys_cb( &pSslContext->context,
                                                  (mbedtls_ssl_export_keys_t *)dtlsSessionKeyDerivationCallback,
                                                  pSslContext );
@@ -807,11 +807,11 @@ int32_t DTLS_PopulateKeyingMaterial( DtlsSSLContext_t * pSslContext,
 
     TlsKeys * pKeys = NULL;
     uint8_t keyingMaterialBuffer[MAX_SRTP_MASTER_KEY_LEN * 2 + MAX_SRTP_SALT_KEY_LEN * 2];
-#if ( MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100 )
+#if ( MBEDTLS_VERSION_NUMBER >= 0x03000000 )
     mbedtls_dtls_srtp_info negotiatedSRTPProfile;
-#else /* #if ( MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100 ) */
+#else /* #if ( MBEDTLS_VERSION_NUMBER >= 0x03000000 ) */
     mbedtls_ssl_srtp_profile negotiatedSRTPProfile;
-#endif /* #if ( MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100 ) */
+#endif /* #if ( MBEDTLS_VERSION_NUMBER >= 0x03000000 ) */
 
     if( ( pSslContext == NULL ) || ( pDtlsKeyingMaterial == NULL ) )
     {
@@ -871,25 +871,25 @@ int32_t DTLS_PopulateKeyingMaterial( DtlsSSLContext_t * pSslContext,
                 &keyingMaterialBuffer[offset],
                 MAX_SRTP_SALT_KEY_LEN );
 
-#if ( MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100 )
+#if ( MBEDTLS_VERSION_NUMBER >= 0x03000000 )
         mbedtls_ssl_get_dtls_srtp_negotiation_result( &pSslContext->context, &negotiatedSRTPProfile );
         switch( negotiatedSRTPProfile.chosen_dtls_srtp_profile )
         {
             case MBEDTLS_TLS_SRTP_AES128_CM_HMAC_SHA1_80:
-#else /* #if ( MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100 ) */
+#else /* #if ( MBEDTLS_VERSION_NUMBER >= 0x03000000 ) */
         negotiatedSRTPProfile = mbedtls_ssl_get_dtls_srtp_protection_profile( &pSslContext->context );
         switch( negotiatedSRTPProfile )
         {
             case MBEDTLS_SRTP_AES128_CM_HMAC_SHA1_80:
-#endif /* #if ( MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100 ) */
+#endif /* #if ( MBEDTLS_VERSION_NUMBER >= 0x03000000 ) */
                 pDtlsKeyingMaterial->srtpProfile = KVS_SRTP_PROFILE_AES128_CM_HMAC_SHA1_80;
                 break;
 
-#if ( MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100 )
+#if ( MBEDTLS_VERSION_NUMBER >= 0x03000000 )
             case MBEDTLS_TLS_SRTP_AES128_CM_HMAC_SHA1_32:
-#else /* #if ( MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100 ) */
+#else /* #if ( MBEDTLS_VERSION_NUMBER >= 0x03000000 ) */
             case MBEDTLS_SRTP_AES128_CM_HMAC_SHA1_32:
-#endif /* #if ( MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100 ) */
+#endif /* #if ( MBEDTLS_VERSION_NUMBER >= 0x03000000 ) */
                 pDtlsKeyingMaterial->srtpProfile = KVS_SRTP_PROFILE_AES128_CM_HMAC_SHA1_32;
                 break;
             default:

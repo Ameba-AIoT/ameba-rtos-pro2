@@ -28,16 +28,25 @@
     ```
 
 ## Set mbedtls version
-- In KVS webrtc project, we have to use some function in mbedtls-2.16.6  
-- Set mbedtls version to 2.16.6 in `project/realtek_amebapro2_v0_example/GCC-RELEASE/config.cmake`
+- In KVS webrtc project, we have to use some function in mbedtls, we support mbedtls-2.16.6 or mbedtls-3.x (e.g. mbedtls-3.6.5)
+- Set mbedtls version to 2.16.6 or 3.6.5 in `project/realtek_amebapro2_v0_example/GCC-RELEASE/config.cmake`
     ```
-    set(mbedtls "mbedtls-2.16.6")
+    set(mbedtls "mbedtls-2.16.6") or set(mbedtls "mbedtls-3.6.5")
     ```
+- Use a clean build directory after changing the mbedtls version
 
 ## Modify lwipopts.h
 - Modify lwipopts.h in `component/lwip/api/`
     ```
     #define LWIP_IPV6       1
+    ```
+
+## Modify mbedtls_config.h (mbedtls-3.x only)
+For mbedtls-3.x, modify the following file (take mbedtls-3.6.5 as an example)
+- Modify mbedtls_config.h in `component/ssl/mbedtls-3.6.5/include/mbedtls/`
+    ```
+    #define MBEDTLS_FS_IO
+    #define MBEDTLS_SSL_DTLS_SRTP
     ```
 
 ## Congiure the example

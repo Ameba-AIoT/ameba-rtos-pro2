@@ -23,7 +23,7 @@
 #include "mbedtls/error.h"
 #include "mbedtls/ssl.h"
 #include "mbedtls/version.h"
-#if (MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100)
+#if (MBEDTLS_VERSION_NUMBER >= 0x03000000)
 #include "mbedtls/compat-2.x.h"
 #endif
 #include "mbedtls/threading.h"
@@ -68,7 +68,7 @@ typedef int32_t (* OnTransportDtlsSendHook_t)( void * pCustomContext,
  * Reminder: if this list is expanded mbedtls_ssl_check_srtp_profile_value
  * must be updated too.
  */
-#if !(MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100)
+#if !(MBEDTLS_VERSION_NUMBER >= 0x03000000)
     #define MBEDTLS_TLS_SRTP_AES128_CM_HMAC_SHA1_80     ( ( uint16_t ) 0x0001 )
     #define MBEDTLS_TLS_SRTP_AES128_CM_HMAC_SHA1_32     ( ( uint16_t ) 0x0002 )
     #define MBEDTLS_TLS_SRTP_NULL_HMAC_SHA1_80          ( ( uint16_t ) 0x0005 )
@@ -80,7 +80,7 @@ typedef int32_t (* OnTransportDtlsSendHook_t)( void * pCustomContext,
 
 typedef enum
 {
-#if (MBEDTLS_VERSION_NUMBER == 0x03000000 || MBEDTLS_VERSION_NUMBER == 0x03020100)
+#if (MBEDTLS_VERSION_NUMBER >= 0x03000000)
     KVS_SRTP_PROFILE_AES128_CM_HMAC_SHA1_80 = MBEDTLS_TLS_SRTP_AES128_CM_HMAC_SHA1_80,
     KVS_SRTP_PROFILE_AES128_CM_HMAC_SHA1_32 = MBEDTLS_TLS_SRTP_AES128_CM_HMAC_SHA1_32,
 #else
