@@ -451,6 +451,8 @@ int hal_video_isp_set_rawfmt(int ch, uint32_t rawfmt);
 
 int hal_video_i2c_read(struct rts_isp_i2c_reg *reg);
 int hal_video_i2c_write(struct rts_isp_i2c_reg *reg);
+int hal_video_i2c_write_raw(struct rts_isp_i2c_bytes *data);
+int hal_video_i2c_read_raw(struct rts_isp_i2c_bytes *data);
 
 int hal_video_isp_tuning(int tuning_req, struct isp_tuning_cmd *tuning_cmd);
 

@@ -485,6 +485,10 @@ int iq_tuning_cmd(int argc, char **argv);
 
 int video_i2c_cmd(int argc, char **argv);
 
+int video_i2c_write_raw(struct rts_isp_i2c_bytes *data);
+
+int video_i2c_read_raw(struct rts_isp_i2c_bytes *data);
+
 void video_init_peri(void);
 
 void video_deinit_peri(void);

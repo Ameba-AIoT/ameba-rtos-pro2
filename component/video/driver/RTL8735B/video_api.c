@@ -3065,6 +3065,16 @@ uint8_t isp_i2c_read_byte(int addr)
 	return reg.data;
 }
 
+int video_i2c_write_raw(struct rts_isp_i2c_bytes *data)
+{
+	return hal_video_i2c_write_raw(data);
+}
+
+int video_i2c_read_raw(struct rts_isp_i2c_bytes *data)
+{
+	return hal_video_i2c_read_raw(data);
+}
+
 int video_set_fcs_id(int SensorName)
 {
 	int ret = -1;
