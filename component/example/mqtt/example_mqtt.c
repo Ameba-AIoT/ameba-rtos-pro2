@@ -13,11 +13,20 @@
 #include "lwip_netconf.h"
 #include "log_service.h"
 
+// USE_ATCMD_MQTT: execute messages received on sub_topic as AT commands and publish the output to pub_topic.
+// Default OFF in console_remote_sh.cmake, enable with cmake option -DUSE_ATCMD_MQTT=ON
 #ifdef USE_ATCMD_MQTT
 #include "atcmd_mqtt.h"
+#if !defined(MQTT_TASK)
+#error "USE_ATCMD_MQTT requires MQTT_TASK defined in MQTTClient.h"
+#endif
 #endif
 
 #define MQTT_SELECT_TIMEOUT 1
+
+// PUBLISH overhead (MQTT 3.1.1): fixed header (1) + remaining length (<= 4)
+// + topic length (2) + topic + packet id (2, QoS > 0)
+#define MQTT_PUBLISH_OVERHEAD(topic_size)	(5 + 2 + (topic_size) + 2)
 
 typedef struct {
 	char clientID[64];
@@ -74,38 +83,28 @@ static void messageArrived(MessageData *data)
 				(char *)data->message->payload);
 
 #ifdef USE_ATCMD_MQTT
-	
-	// use atcmd_mqtt to handle
-	char response[4096];
-	int resp_len = atcmd_mqtt_process(payload_str, len,
-										response, sizeof(response));
+	// Only called from the MQTT task, static to keep it off the task stack.
+	// Reserve room for the PUBLISH header and topic so the serialized packet
+	// still fits into the MQTT send buffer.
+	static char response[MQTT_SENDBUF_LEN - MQTT_PUBLISH_OVERHEAD(sizeof(mqtt_config.pub_topic))];
+	// Blocks the MQTT task for up to 12 s (ATWI), keep it well below keepAliveInterval
+	int resp_len = atcmd_mqtt_process(payload_str, response, sizeof(response));
 
+	MQTTMessage msg;
+	msg.qos = QOS1;
+	msg.retained = 0;
 	if (resp_len > 0) {
-		MQTTMessage msg;
-		msg.qos = QOS1;
-		msg.retained = 0;
 		msg.payload = response;
 		msg.payloadlen = resp_len;
-
-		// check socket
-		if (client.ipstack != NULL) {
-			mqtt_printf(MQTT_INFO, "Socket fd: %d\n", client.ipstack->my_socket);
-		}
-
-		int rc = MQTTPublish(&client, mqtt_config.pub_topic, &msg);
-		mqtt_printf(MQTT_INFO, "MQTTPublish to %s returned: %d\n", mqtt_config.pub_topic, rc);
 	} else {
 		// If no response, send default message
-		char no_response[] = "ERROR: No response\r\n";
-		MQTTMessage msg;
-		msg.qos = QOS1;
-		msg.retained = 0;
+		static char no_response[] = "ERROR: No response\r\n";
 		msg.payload = no_response;
 		msg.payloadlen = strlen(no_response);
-
-		MQTTPublish(&client, mqtt_config.pub_topic, &msg);
 	}
-	
+
+	int rc = MQTTPublish(&client, mqtt_config.pub_topic, &msg);
+	mqtt_printf(MQTT_INFO, "MQTTPublish to %s returned: %d\n", mqtt_config.pub_topic, rc);
 #endif
 }
 //This example is original and cannot restart if failed. To use this example, define WAIT_FOR_ACK and not define MQTT_TASK in MQTTClient.h
@@ -218,7 +217,10 @@ static void prvMQTTTask(void *pvParameters)
 	(void) pvParameters;
 	Network network;
 	static unsigned char sendbuf[MQTT_SENDBUF_LEN], readbuf[MQTT_READBUF_LEN];
-	int rc = 0, mqtt_pub_count = 0;
+	int rc = 0;
+#ifndef USE_ATCMD_MQTT
+	int mqtt_pub_count = 0;
+#endif
 	MQTTPacket_connectData connectData = MQTTPacket_connectData_initializer;
 
 	if (check_mqtt_config_complete()) {
@@ -270,16 +272,23 @@ static void prvMQTTTask(void *pvParameters)
 			if (FD_ISSET(network.my_socket, &except_fds)) {
 				mqtt_printf(MQTT_INFO, "except_fds is set");
 				MQTTSetStatus(&client, MQTT_START); //my_socket will be close and reopen in MQTTDataHandle if STATUS set to MQTT_START
-			} 
+			}
+#ifndef USE_ATCMD_MQTT
+			// pub_topic carries AT command responses when USE_ATCMD_MQTT is enabled
+			else if (rc == 0) { //select timeout
+				if (++mqtt_pub_count == 5) { //Send MQTT publish message every 5 seconds
+					MQTTPublishMessage(&client, mqtt_config.pub_topic);
+					mqtt_pub_count = 0;
+				}
+			}
+#endif
 		}
 
 #ifdef USE_ATCMD_MQTT
-		// Initialized after the first successful connection
+		// Initialized after the first successful connection, retried until it succeeds
 		static int atcmd_inited = 0;
 		if (client.isconnected && !atcmd_inited) {
-			atcmd_mqtt_init();
-			atcmd_mqtt_set_client(&client, mqtt_config.pub_topic);
-			atcmd_inited = 1;
+			atcmd_inited = (atcmd_mqtt_init() == 0);
 		}
 #endif
 

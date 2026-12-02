@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.6)
 
 # CMakeLists.txt
-option(USE_ATCMD_MQTT "Enable AT command over MQTT" ON)  # Switch Options
+option(USE_ATCMD_MQTT "Enable AT command over MQTT" OFF)  # Switch Options
 
 if(USE_ATCMD_MQTT)
     add_definitions(-DUSE_ATCMD_MQTT)      # Define flag
