@@ -240,9 +240,9 @@ typedef struct {
 #define MAX_STREAM_BPS         		(12 * 1024 * 1024)
 #define MIN_STREAM_BPS         		(64 * 1024)
 #define MAX_STREAM_FPS         		sensor_params[USE_SENSOR].sensor_fps
-#define MIN_STREAM_FPS         		6
+#define MIN_STREAM_FPS         		1
 #define MAX_STREAM_GOP         		sensor_params[USE_SENSOR].sensor_fps
-#define MIN_STREAM_GOP         		6
+#define MIN_STREAM_GOP         		1
 
 #define DEFAULT_STREAM_TYPE       VIDEO_H264
 #define DEFAULT_STREAM_WIDTH      1280

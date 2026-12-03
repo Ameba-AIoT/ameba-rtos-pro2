@@ -175,9 +175,38 @@ int flash_read_unique_id(flash_t *obj, uint8_t *buf, uint8_t len)
   * @param  address: Specifies the starting address to be erased.
   * @retval   none
   */
+static void check_and_unlock_flash(flash_t *obj)
+{
+	phal_spic_adaptor_t phal_spic_adaptor = obj->phal_spic_adaptor;
+	if (phal_spic_adaptor == NULL) {
+		return;
+	}
+
+	if (phal_spic_adaptor->flash_type == FLASH_TYPE_WINBOND) {
+		// reset BP0, BP1, BP2
+		uint8_t sr1 = (uint8_t)flash_get_status(obj);
+		if (sr1 != 0xFF && (sr1 & (0x04 | 0x08 | 0x10))) {
+			flash_set_status(obj, sr1 & ~(0x04 | 0x08 | 0x10));
+		}
+
+		// reset CMP
+		uint8_t sr2 = (uint8_t)flash_get_status2(obj);
+		if (sr2 != 0xFF && (sr2 & 0x40)) {
+			flash_set_status2(obj, sr2 & ~(0x40));
+		}
+
+		// reset WPS
+		uint8_t sr3 = (uint8_t)flash_get_status3(obj);
+		if (sr3 != 0xFF && (sr3 & 0x04)) {
+			flash_set_status3(obj, sr3 & ~(0x04));
+		}
+	}
+}
+
 void flash_erase_sector(flash_t *obj, uint32_t address)
 {
 	flash_init(obj);
+	check_and_unlock_flash(obj);
 
 	flash_resource_lock();
 	hal_flash_sector_erase((obj->phal_spic_adaptor), address);
@@ -194,6 +223,7 @@ void flash_erase_sector(flash_t *obj, uint32_t address)
 void flash_erase_block(flash_t *obj, uint32_t address)
 {
 	flash_init(obj);
+	check_and_unlock_flash(obj);
 
 	flash_resource_lock();
 	hal_flash_64k_block_erase((obj->phal_spic_adaptor), address);
@@ -241,6 +271,7 @@ int  flash_read_word(flash_t *obj, uint32_t address, uint32_t *data)
 int  flash_write_word(flash_t *obj, uint32_t address, uint32_t data)
 {
 	flash_init(obj);
+	check_and_unlock_flash(obj);
 
 	flash_resource_lock();
 	hal_flash_burst_write((obj->phal_spic_adaptor), 4, address, (u8 *)&data);
@@ -281,6 +312,7 @@ int  flash_stream_read(flash_t *obj, uint32_t address, uint32_t len, uint8_t *da
 int  flash_stream_write(flash_t *obj, uint32_t address, uint32_t len, uint8_t *data)
 {
 	flash_init(obj);
+	check_and_unlock_flash(obj);
 
 	flash_resource_lock();
 	hal_flash_burst_write((obj->phal_spic_adaptor), len, address, data);
@@ -322,6 +354,7 @@ Users can use either of functions depending on their needs.
 int flash_burst_write(flash_t *obj, uint32_t address, uint32_t Length, uint8_t *data)
 {
 	flash_init(obj);
+	check_and_unlock_flash(obj);
 
 	flash_resource_lock();
 	hal_flash_burst_write((obj->phal_spic_adaptor), Length, address, data);

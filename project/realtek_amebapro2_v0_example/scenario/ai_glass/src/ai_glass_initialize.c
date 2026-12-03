@@ -401,10 +401,6 @@ int ai_glass_disk_reformat(void) {
 	
 	if (ret == FR_OK) {
 		AI_GLASS_MSG("format successfully\r\n");
-#if SAVE_DISK == 0
-	
-		ai_glass_deinit_external_disk();
-#endif
 		return AI_GLASS_CMD_COMPLETE;
 	} else {
 		AI_GLASS_ERR("format failed %d\r\n", ret);
@@ -494,39 +490,6 @@ static void parser_snapshot_pkt2param(ai_glass_snapshot_param_t *snap_buf, uint8
 		snap_buf->isp_red_gain = aisnap_buf.isp_red_gain;
 		snap_buf->isp_blue_gain = aisnap_buf.isp_blue_gain;
 	}
-}
-
-void ota_unlock_flash(void)
-{
-    if (sys_get_boot_sel() != 0) {
-        return;
-    }
-
-    flash_t flash;
-
-    AI_GLASS_INFO("Unlock flash\r\n");
-
-    device_mutex_lock(RT_DEV_LOCK_FLASH);
-
-    // reset BP0, BP1, BP2
-    uint8_t sr1 = flash_get_status(&flash);
-    if (sr1 & (0x4 | 0x8 | 0x10)) {
-        flash_set_status(&flash, sr1 & ~(0x4 | 0x8 | 0x10));
-    }
-
-    // reset CMP
-    uint8_t sr2 = flash_get_status2(&flash);
-    if (sr2 & 0x40) {
-        flash_set_status2(&flash, sr2 & ~(0x40));
-    }
-
-    // reset WPS
-    uint8_t sr3 = flash_get_status3(&flash);
-    if (sr3 & 0x4) {
-        flash_set_status3(&flash, sr3 & ~(0x4));
-    }
-
-    device_mutex_unlock(RT_DEV_LOCK_FLASH);
 }
 
 //Check OTA files exists
@@ -785,7 +748,6 @@ static int clear_ota_signature(void)
 			return 0;
 		}
 
-		ota_unlock_flash();
 
 		// need to enter critical section to prevent executing the XIP code at first sector after we erase it.
 		device_mutex_lock(RT_DEV_LOCK_FLASH);
@@ -965,7 +927,6 @@ static void ai_glass_get_set_sys_upgrade(uartcmdpacket_t *param)
 		AI_GLASS_INFO("WIFI version to be upgrade to: %s\r\n", version_str);
 
 		if (heap_ota_version_matches(info.upgradetype, version_str)) {
-			ota_unlock_flash();
 			int ret = -1;
 				ret = heap_update_ota(g_heap_ota_data->wifi_data, g_heap_ota_data->wifi_length);
 				ota_register_status_callback(NULL); 
@@ -1029,7 +990,6 @@ static void ai_glass_get_set_sys_upgrade(uartcmdpacket_t *param)
 		AI_GLASS_INFO("Bootloader and WIFI version to be upgrade to: %s\r\n", version_str);
 
 		if (heap_ota_version_matches(info.upgradetype, version_str)) {
-			ota_unlock_flash();
 			int ret = -1;
 			ret = heap_update_boot_ota(g_heap_ota_data->boot_data, g_heap_ota_data->boot_length);
 			if (!ret) {
@@ -1091,7 +1051,6 @@ static void ai_glass_get_set_sys_upgrade(uartcmdpacket_t *param)
 		AI_GLASS_INFO("NN and WIFI version to be upgrade to: %s\r\n", version_str);
 
 		if (heap_ota_version_matches(info.upgradetype, version_str)) {
-			ota_unlock_flash();
 			int ret = -1;
 			ret = heap_update_nn_ota(g_heap_ota_data->nn_data, g_heap_ota_data->nn_length);
 			if (!ret) {
@@ -1153,7 +1112,6 @@ static void ai_glass_get_set_sys_upgrade(uartcmdpacket_t *param)
 		AI_GLASS_INFO("NN, BOOT and WIFI version to be upgrade to: %s\r\n", version_str);
 
 		if (heap_ota_version_matches(info.upgradetype, version_str)) {
-			ota_unlock_flash();
 			int ret = -1;
 			ret = heap_update_boot_ota(g_heap_ota_data->boot_data, g_heap_ota_data->boot_length);
 			if (!ret) {
@@ -1230,7 +1188,6 @@ static void ai_glass_get_set_sys_upgrade(uartcmdpacket_t *param)
 		AI_GLASS_INFO("ISP IQ and WIFI version to be upgrade to: %s\r\n", version_str);
 
 		if (heap_ota_version_matches(info.upgradetype, version_str)) {
-			ota_unlock_flash();
 			int ret = -1;
 			ret = heap_update_isp_iq_ota(g_heap_ota_data->isp_iq_data, g_heap_ota_data->isp_iq_length);
 			if (!ret) {
@@ -1291,7 +1248,6 @@ static void ai_glass_get_set_sys_upgrade(uartcmdpacket_t *param)
 		AI_GLASS_INFO("ISP IQ, BOOT and WIFI version to be upgrade to: %s\r\n", version_str);
 
 		if (heap_ota_version_matches(info.upgradetype, version_str)) {
-			ota_unlock_flash();
 			int ret = -1;
 			ret = heap_update_boot_ota(g_heap_ota_data->boot_data, g_heap_ota_data->boot_length);
 			if (!ret) {
@@ -1368,7 +1324,6 @@ static void ai_glass_get_set_sys_upgrade(uartcmdpacket_t *param)
 		AI_GLASS_INFO("NN, ISP IQ and WIFI version to be upgrade to: %s\r\n", version_str);
 
 		if (heap_ota_version_matches(info.upgradetype, version_str)) {
-			ota_unlock_flash();
 			int ret = -1;
 			ret = heap_update_nn_ota(g_heap_ota_data->nn_data, g_heap_ota_data->nn_length);
 			if (!ret) {
@@ -1445,7 +1400,6 @@ static void ai_glass_get_set_sys_upgrade(uartcmdpacket_t *param)
 		AI_GLASS_INFO("NN, BOOT, ISP IQ and WIFI version to be upgrade to: %s\r\n", version_str);
 
 		if (heap_ota_version_matches(info.upgradetype, version_str)) {
-			ota_unlock_flash();
 			int ret = -1;
 			ret = heap_update_boot_ota(g_heap_ota_data->boot_data, g_heap_ota_data->boot_length);
 			if (!ret) {
@@ -1672,18 +1626,17 @@ static void ai_glass_wifi_fw_rollback(uartcmdpacket_t *param)
 {
 	critical_process_started = 1;
 	AI_GLASS_INFO("get UART_RX_OPC_CMD_SET_WIFI_FW_ROLLBACK\r\n");
-
+	uint8_t status = AI_GLASS_CMD_COMPLETE;
 	if (clear_ota_signature()) {
-		uint8_t status = AI_GLASS_CMD_COMPLETE;
-
-		uart_resp_set_wifi_fw_rollback(status);
+		status = AI_GLASS_CMD_COMPLETE;
+	} else {
+		status = AI_GLASS_PROC_FAIL;
 	}
+	uart_resp_set_wifi_fw_rollback(status);
 	AI_GLASS_INFO("end of UART_RX_OPC_CMD_SET_WIFI_FW_ROLLBACK\r\n");
 	//Reboot (or may let BT_SoC to control the power)
 	critical_process_started = 0;
-	ota_platform_reset();
-	
-
+	// ota_platform_reset();
 }
 
 static void ai_glass_get_query_info(uartcmdpacket_t *param)
@@ -2749,7 +2702,30 @@ static void ai_glass_audio_stop(uartcmdpacket_t *param)
 static void ai_glass_delete_file(uartcmdpacket_t *param)
 {
 	AI_GLASS_INFO("get UART_RX_OPC_CMD_DELETE_FILE\r\n");
+#if SAVE_DISK == 0
 	ai_glass_init_external_disk();
+#elif SAVE_DISK == 1 
+	ai_glass_init_ram_disk();
+#endif
+	if (param && param->uart_pkt.length > 4) {
+		uint16_t file_len = param->uart_pkt.length - 4;
+		char file_name[128] = {0};
+        if (file_len >= sizeof(file_name)) {
+            file_len = sizeof(file_name) - 1;
+        }
+        memcpy(file_name, param->uart_pkt.data_buf, file_len);
+        file_name[file_len] = '\0';
+        AI_GLASS_MSG("Deleting file: %s\r\n", file_name);
+#if SAVE_DISK == 0
+        extdisk_remove(file_name);
+#elif SAVE_DISK == 1
+        ramdisk_remove(file_name);
+#endif
+        extdisk_save_file_cntlist();
+    }
+	uartcmdpacket_t dummy_param;
+	ai_glass_get_file_cnt(&dummy_param);
+	ai_glass_get_sd_info(&dummy_param);
 	uart_resp_delete_file(param);
 	AI_GLASS_INFO("end of UART_RX_OPC_CMD_DELETE_FILE\r\n");
 }
@@ -2759,6 +2735,9 @@ static void ai_glass_delete_all_file(uartcmdpacket_t *param)
 	AI_GLASS_INFO("get UART_RX_OPC_CMD_DELETE_ALL_FILES\r\n");
 	if (ai_glass_disk_reformat() == AI_GLASS_CMD_COMPLETE) {
 		uint8_t status = AI_GLASS_CMD_COMPLETE;
+		uartcmdpacket_t dummy_param;
+		ai_glass_get_file_cnt(&dummy_param);
+		ai_glass_get_sd_info(&dummy_param);
 		uart_resp_delete_all_file(status);
 	}
 	else {
@@ -2784,7 +2763,11 @@ static void ai_glass_set_ap_mode(uartcmdpacket_t *param)
     media_get_wifi_params_from_flash(&wifi_param);
 
 	if (mode == 1 || mode == 3) {
-		ai_glass_init_external_disk();
+#if SAVE_DISK == 0
+	ai_glass_init_external_disk();
+#elif SAVE_DISK == 1 
+	ai_glass_init_ram_disk();
+#endif
 		if (wifi_param.ssid_buf[0] != '\0' && wifi_param.password_buf[0] != '\0') {
 			if (wifi_enable_ap_mode(wifi_param.ssid_buf, wifi_param.password_buf, AI_GLASS_AP_CHANNEL, 20) == WLAN_SET_OK) {
 				wifi_get_ap_setting(&wifi_cfg);
@@ -2897,7 +2880,11 @@ static void ai_glass_set_sta_mode(uartcmdpacket_t *param)
 		// Only proceed if current mode is 0 (AP -> STA transition)
 		if (g_current_wifi_mode == 0) {
 			// Init emmc and try to connect to STA
+#if SAVE_DISK == 0
 			ai_glass_init_external_disk();
+#elif SAVE_DISK == 1 
+			ai_glass_init_ram_disk();
+#endif
 			AI_GLASS_MSG("wifi_enable_sta_mode %lu\r\n", mm_read_mediatime_ms());
 
 			if (wifi_enable_sta_mode(&connect_param, 100, 20) == WLAN_SET_OK) {
@@ -2905,56 +2892,58 @@ static void ai_glass_set_sta_mode(uartcmdpacket_t *param)
 				g_current_wifi_mode = new_mode;
 				AI_GLASS_MSG("Current mode is %u\r\n", g_current_wifi_mode);
 
+			// } else {
+			// 	result = AI_GLASS_PROC_FAIL;
+			// }
+			
+				u32 ip;
+				uint8_t ip0 = 0, ip1 = 0, ip2 = 0, ip3 = 0;
+				int ip_retry = 0;
+				while (ip_retry < 100 && g_current_wifi_mode != 0) {
+                	ip = *(u32 *)LwIP_GetIP(0);
+
+                	ip0 = (ip) & 0xFF;
+                	ip1 = (ip >> 8) & 0xFF;
+                	ip2 = (ip >> 16) & 0xFF;
+                	ip3 = (ip >> 24) & 0xFF;
+
+                	if (ip0 != 0 && ip1 != 0 && ip2 != 0 && ip3 != 0) {
+                    	break;
+                	}
+                	AI_GLASS_INFO("Waiting for IP...\r\n");
+                	vTaskDelay(100);
+                	ip_retry++;
+            	}
+
+				// u8 connected_channel = 0;
+				uint8_t bandwidth_check = 0;   // 1 for 2.4Ghz, 2 for 5Ghz.
+				wifi_get_channel(&channel);
+				if(channel > 0 && channel < 15){
+					AI_GLASS_INFO("Connected to 2.4GHz Network\r\n");
+					bandwidth_check = 1;
+				}
+				else if(channel >= 36  && channel <= 165){
+					AI_GLASS_INFO("Connected to 5GHz Network\r\n");
+					bandwidth_check = 2;
+				}
+
+				AI_GLASS_INFO("ip_idx0: %d\r\n", ip0);
+				AI_GLASS_INFO("ip_idx1: %d\r\n", ip1);
+				AI_GLASS_INFO("ip_idx2: %d\r\n", ip2);
+				AI_GLASS_INFO("ip_idx3: %d\r\n", ip3);
+				AI_GLASS_INFO("bandwidth_check: %d\r\n", bandwidth_check);
+
+				taskprint();
+			
+				uart_resp_set_sta_mode(param, result, ip0, ip1, ip2, ip3, bandwidth_check);
 			} else {
 				result = AI_GLASS_PROC_FAIL;
+                AI_GLASS_ERR("wifi_enable_sta_mode failed\r\n");
+                uart_resp_set_sta_mode(param, result, 0, 0, 0, 0, 0);
 			}
-			
-			u32 ip;
-			uint8_t ip0,ip1,ip2,ip3;
-			while (1) {
-				ip = *(u32 *)LwIP_GetIP(0);
-
-				ip0 = (ip) & 0xFF;
-				ip1 = (ip >> 8) & 0xFF;
-				ip2 = (ip >> 16) & 0xFF;
-				ip3 = (ip >> 24) & 0xFF;
-
-				if (ip0 != 0 && ip1 != 0 && ip2 !=0 && ip3 !=0) {
-					break;
-				}
-				AI_GLASS_INFO("Waiting for IP...\r\n");
-				vTaskDelay(100);
-			}
-
-			u8 connected_channel = 0;
-			uint8_t bandwidth_check = 0;   // 1 for 2.4Ghz, 2 for 5Ghz.
-			wifi_get_channel(&channel);
-			if(channel > 0 && channel < 15){
-				AI_GLASS_INFO("Connected to 2.4GHz Network\r\n");
-				bandwidth_check = 1;
-			}
-			else if(channel >= 36  && channel <= 165){
-				AI_GLASS_INFO("Connected to 5GHz Network\r\n");
-				bandwidth_check = 2;
-			}
-
-			AI_GLASS_INFO("ip_idx0: %d\r\n", ip0);
-			AI_GLASS_INFO("ip_idx1: %d\r\n", ip1);
-			AI_GLASS_INFO("ip_idx2: %d\r\n", ip2);
-			AI_GLASS_INFO("ip_idx3: %d\r\n", ip3);
-			AI_GLASS_INFO("bandwidth_check: %d\r\n", bandwidth_check);
-
-			taskprint();
-			
-			uart_resp_set_sta_mode(param, result,
-				ip0,
-				ip1,
-				ip2,
-				ip3,
-				bandwidth_check);
-		} else {
-			AI_GLASS_INFO("Already in STA mode. Skipping re-init.\r\n");
-		}
+		}  else {
+            AI_GLASS_INFO("Already in STA mode. Skipping re-init.\r\n");
+        }
 	}
 	else if (new_mode == 0) {
 		if (wifi_disable_sta_mode() == WLAN_SET_OK) {
@@ -3605,7 +3594,11 @@ void fENABLESTAMODE(void *arg)
 	char password[MAX_PASSWORD_LEN + 1] = {0}; // +1 for null terminator
 
 	argc = parse_param(arg, argv);
-
+#if SAVE_DISK == 0
+	ai_glass_init_external_disk();
+#elif SAVE_DISK == 1 
+	ai_glass_init_ram_disk();
+#endif
 	if (argc) {
 		printf("argc = %d\r\n", argc);
 		//mode

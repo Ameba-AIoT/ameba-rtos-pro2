@@ -2099,6 +2099,7 @@ int heap_update_ota(uint8_t *buffer, uint32_t length)
 #if UPDATE_UPGRADE_PROGRESS_TO_8773
 		if (cancel_wifi_upgrade) {
 			printf("OTA was cancelled!\n");
+			cancel_wifi_upgrade = 0;
 			ret = -2;
 			progress = 0;
 			last_wifi_progress = 0xFF;

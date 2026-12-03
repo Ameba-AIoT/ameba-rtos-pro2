@@ -90,6 +90,13 @@ static uint8_t delete_file_after_upload = DELETE_FILE_AFTER_UPLOAD;
 #define QUEUE_ITEM_SIZE         HTTP_DATA_BUF_SIZE      // 16KB: one full TLS record per chunk
 #define FILE_TRANSFER_CHUNK     QUEUE_ITEM_SIZE
 
+#if defined(CONFIG_FAST_DHCP) && CONFIG_FAST_DHCP
+extern uint32_t offer_ip;
+extern uint32_t server_ip;
+#endif
+
+extern int write_fast_connect_data_to_flash(unsigned int offer_ip, unsigned int server_ip);
+
 typedef struct {
 	uint8_t *data;       // pointer into transfer buffer pool (NULL for EOF/error marker)
 	uint16_t len;        // bytes valid at data
@@ -324,7 +331,6 @@ static void ota_httpc_process_thread(void *param)
 {
 	int ret = -1;
 
-	ota_unlock_flash();
 	ret = http_update_ota((char *)ota_server_host, ota_server_port, (char *)"api/uploadfile");
 
 	http_ota_status = OTA_STATE_DOWNLOAD_FW_COMPLETED;
@@ -434,7 +440,6 @@ endofota:
 static void pingpong_cb(struct httpd_conn *conn)
 {
 	char *user_agent = NULL;
-
 	// test log to show brief header parsing
 	httpd_conn_dump_header(conn);
 
@@ -476,7 +481,6 @@ static void media_list_cb(struct httpd_conn *conn)
 	char *user_agent = NULL;
 	uint16_t file_num = 0;
 	char *file_list = NULL;
-
 	// test log to show brief header parsing
 	httpd_conn_dump_header(conn);
 
@@ -762,9 +766,11 @@ static void http_file_send_thread(void *pvParameters)
 	// }
 
 	int send_timeout = 3000;
+	int enable_nodelay = 1;
 	if (conn->sock != -1) {
 		// Set send timeout once up-front; no need to re-apply per chunk.
 		setsockopt(conn->sock, SOL_SOCKET, SO_SNDTIMEO, &send_timeout, sizeof(send_timeout));
+		setsockopt(conn->sock, IPPROTO_TCP, TCP_NODELAY, &enable_nodelay, sizeof(enable_nodelay));
 	}
 
 	while (1) {
@@ -838,6 +844,11 @@ static void http_file_send_thread(void *pvParameters)
 		WLAN_SCEN_MSG("[WRITER TASK] EOF received from reader.\r\n");
 	} else if (writer_status == WRITE_STATUS_ERROR) {
 		WLAN_SCEN_ERR("[WRITER TASK] httpd response write data error.\r\n");
+		while (file_queue && xQueueReceive(file_queue, &rcv_msg, 0) == pdPASS) {
+			if (rcv_msg.data != NULL) {
+				transfer_pool_put(rcv_msg.data);
+			}
+		}
 	}
 
 	xTaskNotify(core_taskhandle, WRITE_TASK_COMPLETED_BIT | (rcv_success ? WRITE_TASK_SUCCESS_BIT : 0), eSetBits);
@@ -1207,7 +1218,7 @@ void taskprint(void) {
 static void media_getfile_cb(struct httpd_conn *conn)
 { 
 	critical_process_started = 1;
-
+	uint32_t file_size = 0;
 	char *filename = NULL;
 	char *user_agent = NULL;
 	FILE *http_file = NULL;
@@ -1240,9 +1251,7 @@ static void media_getfile_cb(struct httpd_conn *conn)
 				httpd_response_bad_request(conn, (char *)"Bad Request: No such file");
 				goto http_end;
 			}
-			//extdisk_fseek(http_file, 0, SEEK_SET);
 
-			uint32_t file_size = 0;
 #if SAVE_DISK == 0
             extdisk_fseek(http_file, 0, SEEK_END);
             file_size = (uint32_t)extdisk_ftell(http_file);
@@ -2332,7 +2341,7 @@ static void delete_file_cb(struct httpd_conn *conn)
 				free(delete_file_name);
 			}
 	}
-	httpd_conn_close(conn);	
+	httpd_conn_close(conn);
 	critical_process_started = 0;
 }
 
@@ -2384,6 +2393,9 @@ int wifi_enable_sta_mode(rtw_network_info_t *connect_param, int timeout, int ret
 	/* get last time fast connect info from flash */
 	memset(&read_data, 0xff, sizeof(struct wlan_fast_reconnect));
 	sys_read_wlan_data_from_flash((uint8_t *) &read_data,  sizeof(struct wlan_fast_reconnect));
+	
+	p_store_fast_connect_info = write_fast_connect_data_to_flash;
+	
 	WLAN_SCEN_WARN("AI glass deinit dhcps %lu\r\n", mm_read_mediatime_ms());
 	dhcps_deinit();
 	WLAN_SCEN_WARN("AI glass wifi_enable_station_mode %lu\r\n", mm_read_mediatime_ms());
@@ -2407,69 +2419,111 @@ int wifi_enable_sta_mode(rtw_network_info_t *connect_param, int timeout, int ret
 
 	wifi_config_autoreconnect_ms(0, retry, timeout);
 	int ret = 0;
+		
+	unsigned char *wifi_channel_buf = malloc(FLASH_WIFI_CHANNEL_BLOCK_SIZE);
+	if (!wifi_channel_buf) {
+		AI_GLASS_ERR("Failed to allocate memory for wifi_channel_buf\n");
+		return WLAN_SET_FAIL;
+	}
+	unsigned int flash_addr = FLASH_WIFI_CHANNEL_BLOCK_BASE;
+	ftl_common_read(flash_addr, wifi_channel_buf, FLASH_WIFI_CHANNEL_BLOCK_SIZE);
+		
+	ai_glass_wifi_param_t param;
 
-	if (strcmp((const char *) read_data.psk_essid, (const char *) connect_param->ssid.val) != 0) {
-		
-		unsigned char *wifi_channel_buf = malloc(FLASH_WIFI_CHANNEL_BLOCK_SIZE);
-		if (!wifi_channel_buf) {
-			AI_GLASS_ERR("Failed to allocate memory for wifi_channel_buf\n");
-			return WLAN_SET_FAIL;
-		}
-		unsigned int flash_addr = FLASH_WIFI_CHANNEL_BLOCK_BASE;
-		ftl_common_read(flash_addr, wifi_channel_buf, FLASH_WIFI_CHANNEL_BLOCK_SIZE);
-		
-		ai_glass_wifi_param_t param;
-
-		memcpy(&param, wifi_channel_buf + 6, sizeof(param));
-		
-        if (param.channel == 0xFF || param.channel == 0) {
+	memcpy(&param, wifi_channel_buf + 6, sizeof(param));
+	free(wifi_channel_buf);
+    wifi_channel_buf = NULL;
+ 	uint8_t fast_ch = (uint8_t)(read_data.channel & 0xFF);
+	bool ssid_match = (strcmp((const char *)read_data.psk_essid, (const char *)connect_param->ssid.val) == 0);
+    
+	if (connect_param->channel != 0 && connect_param->channel != 0xFF) {
+        // Channel explicitly provided via UART command
+        AI_GLASS_MSG("Using UART provided channel %u\r\n", connect_param->channel);
+        wifi_set_channel(connect_param->channel);
+        connect_param->pscan_option = PSCAN_FAST_SURVEY;
+    } else if (ssid_match && fast_ch != 0xFF && fast_ch != 0) {
+         // Same SSID: Full Fast Connect (restore PSK + channel + Fast DHCP IP)
+        AI_GLASS_MSG("Fast connect using saved channel %u\r\n", fast_ch);
+        if (strcmp((const char *)read_data.psk_passphrase, (const char *)connect_param->password) == 0) {
+            struct psk_info PSK_INFO = {0};
+            memcpy(PSK_INFO.psk_essid, read_data.psk_essid, sizeof(read_data.psk_essid));
+            memcpy(PSK_INFO.psk_passphrase, read_data.psk_passphrase, sizeof(read_data.psk_passphrase));
+            memcpy(PSK_INFO.wpa_global_PSK, read_data.wpa_global_PSK, sizeof(read_data.wpa_global_PSK));
+            wifi_psk_info_set(&PSK_INFO);
+        }
+        wifi_set_channel(fast_ch);
+        connect_param->channel = fast_ch;
+        connect_param->pscan_option = PSCAN_FAST_SURVEY;
+#if defined(CONFIG_FAST_DHCP) && CONFIG_FAST_DHCP
+        offer_ip = read_data.offer_ip;
+        server_ip = read_data.server_ip;
+#endif
+    } else {
+        // SSID changed (e.g. AndroidShare_xxxx): try previous channel once, or full scan if invalid
+        uint8_t try_ch = (fast_ch != 0xFF && fast_ch != 0) ? fast_ch : param.channel;
+        if (try_ch != 0xFF && try_ch != 0) {
+            AI_GLASS_MSG("SSID changed, trying last channel %u once\r\n", try_ch);
+            wifi_set_channel(try_ch);
+            connect_param->channel = try_ch;
+            connect_param->pscan_option = PSCAN_FAST_SURVEY;
+        } else {
             AI_GLASS_MSG("Flash channel invalid, doing full scan\r\n");
             connect_param->channel = 0;
             connect_param->pscan_option = 0;
-        } else {
-            AI_GLASS_MSG("Using saved channel %u\r\n", param.channel);
-            wifi_set_channel(param.channel);
-            connect_param->channel = param.channel;
-            connect_param->pscan_option = PSCAN_FAST_SURVEY;
         }
-	
-		ret = wifi_connect(connect_param, 1);
-		if (ret != RTW_SUCCESS) {
-			WLAN_SCEN_WARN("First wifi_connect failed, try again... %lu\r\n",
-						mm_read_mediatime_ms());
+#if defined(CONFIG_FAST_DHCP) && CONFIG_FAST_DHCP
+        offer_ip = 0;
+        server_ip = 0;
+#endif
+    }
 
-			ret = wifi_connect(connect_param, 1);
-			if (ret != RTW_SUCCESS) {
-				WLAN_SCEN_WARN("Second wifi_connect failed, try again... %lu\r\n",
-							mm_read_mediatime_ms());
+    ret = wifi_connect(connect_param, 1);
+    if (ret != RTW_SUCCESS) {
+        WLAN_SCEN_WARN("First wifi_connect failed, try again... %lu\r\n", mm_read_mediatime_ms());
 
-				wifi_config_autoreconnect_ms(1, retry, timeout);
-				if (connect_param->channel != 0) {
-					connect_param->channel = 0;
-					wifi_set_channel(connect_param->channel);
-					connect_param->pscan_option = 0;
-				}
+        // If SSID changed, don't waste a 2nd attempt on the old channel — switch to full scan immediately
+        if (!ssid_match && connect_param->channel != 0) {
+            AI_GLASS_MSG("SSID changed and fast channel failed, switching to full scan\r\n");
+            connect_param->channel = 0;
+            wifi_set_channel(0);
+            connect_param->pscan_option = 0;
+        }
 
-				ret = wifi_connect(connect_param, 1);
-			}
-		}
-		
-		free(wifi_channel_buf);
-		wifi_channel_buf = NULL;
+        ret = wifi_connect(connect_param, 1);
+        if (ret != RTW_SUCCESS) {
+            WLAN_SCEN_WARN("Second wifi_connect failed, try again... %lu\r\n", mm_read_mediatime_ms());
+            if (connect_param->channel != 0) {
+                connect_param->channel = 0;
+                wifi_set_channel(0);
+                connect_param->pscan_option = 0;
+#if defined(CONFIG_FAST_DHCP) && CONFIG_FAST_DHCP
+                offer_ip = 0;
+                server_ip = 0;
+#endif
+            }
+            ret = wifi_connect(connect_param, 1);
+            if (ret == RTW_SUCCESS) {
+                wifi_config_autoreconnect_ms(1, retry, timeout);
+            }
+        }
+    }
 
-		WLAN_SCEN_WARN("wifi_connect cmd done %lu\r\n", mm_read_mediatime_ms());
+	WLAN_SCEN_WARN("wifi_connect cmd done %lu\r\n", mm_read_mediatime_ms());
 
-		WLAN_SCEN_WARN("LwIP_DHCP start %lu\r\n", mm_read_mediatime_ms());
-		if(ret == RTW_SUCCESS) {
-			LwIP_DHCP(0, DHCP_START);
-			WLAN_SCEN_WARN("LwIP_DHCP start done %lu\r\n", mm_read_mediatime_ms());
+	WLAN_SCEN_WARN("LwIP_DHCP start %lu\r\n", mm_read_mediatime_ms());
+	if(ret == RTW_SUCCESS) {
+		wifi_user_config.addba_tx_num_th = 0;
+		wifi_set_powersave_mode(IPS_MODE_NONE, LPS_MODE_NONE);
+		LwIP_DHCP(0, DHCP_START);
+		WLAN_SCEN_WARN("LwIP_DHCP start done %lu\r\n", mm_read_mediatime_ms());
 
-			WLAN_SCEN_WARN("Connecting to station... %lu\r\n", mm_read_mediatime_ms());
-		}
-		else {
-			WLAN_SCEN_WARN("wifi connect failure... %lu\r\n", mm_read_mediatime_ms());
-		}
+		WLAN_SCEN_WARN("Connecting to station... %lu\r\n", mm_read_mediatime_ms());
 	}
+	else {
+		WLAN_SCEN_WARN("wifi connect failure... %lu\r\n", mm_read_mediatime_ms());
+		return WLAN_SET_FAIL;
+	}
+	
 	WLAN_SCEN_WARN("STA mode start done\r\n");
 
 	//ensure terminate signal is 0
@@ -2507,9 +2561,9 @@ int wifi_enable_sta_mode(rtw_network_info_t *connect_param, int timeout, int ret
 		}
 #endif
 #if defined(USE_HTTPS) && USE_HTTPS
-		if (httpd_start(HTTPS_PORT, 5, 4096, HTTPD_THREAD_SINGLE, HTTPD_SECURE_TLS) != 0) {
+		if (httpd_start(HTTPS_PORT, 5, 8192, HTTPD_THREAD_SINGLE, HTTPD_SECURE_TLS) != 0) {
 #else
-		if (httpd_start(HTTP_PORT, 5, 4096, HTTPD_THREAD_SINGLE, HTTPD_SECURE_NONE) != 0) {
+		if (httpd_start(HTTP_PORT, 5, 8192, HTTPD_THREAD_SINGLE, HTTPD_SECURE_NONE) != 0) {
 #endif
 			WLAN_SCEN_ERR("ERROR: httpd_start");
 
@@ -2587,7 +2641,9 @@ int wifi_enable_ap_mode(const char *ssid, const char *password, int channel, int
 
 	softAP_config.channel = channel;
 	softAP_config.security_type = RTW_SECURITY_WPA2_AES_PSK;
-		
+	wifi_user_config.addba_tx_num_th = 0;
+	wifi_set_powersave_mode(IPS_MODE_NONE, LPS_MODE_NONE);
+
 	if (wifi_start_ap(&softAP_config) < 0) {
 		WLAN_SCEN_ERR("AI glass ERROR: wifi_start_ap failed\r\n");
 		return WLAN_SET_FAIL;
@@ -2650,9 +2706,9 @@ set_http:
 		}
 #endif
 #if defined(USE_HTTPS) && USE_HTTPS
-		if (httpd_start(HTTPS_PORT, 5, 4096, HTTPD_THREAD_SINGLE, HTTPD_SECURE_TLS) != 0) {
+		if (httpd_start(HTTPS_PORT, 5, 8192, HTTPD_THREAD_SINGLE, HTTPD_SECURE_TLS) != 0) {
 #else
-		if (httpd_start(HTTP_PORT, 5, 4096, HTTPD_THREAD_SINGLE, HTTPD_SECURE_NONE) != 0) {
+		if (httpd_start(HTTP_PORT, 5, 8192, HTTPD_THREAD_SINGLE, HTTPD_SECURE_NONE) != 0) {
 #endif
 			WLAN_SCEN_ERR("ERROR: httpd_start");
 			httpd_clear_page_callbacks();
@@ -2666,7 +2722,7 @@ int wifi_disable_ap_mode(void)
 {
 	WLAN_SCEN_WARN("AI glass wifi_disable_ap_mode= %lu\r\n", mm_read_mediatime_ms());
 	//WLAN_SCEN_MSG("dhcp stop start= %lu\r\n", mm_read_mediatime_ms());
-	//httpd_stop();
+	httpd_stop();
 	//while (httpd_is_running()) {
 	//vTaskDelay(1);
 	//}
@@ -2684,7 +2740,7 @@ int wifi_disable_sta_mode(void)
 {
 	WLAN_SCEN_WARN("AI glass wifi_disable_sta_mode= %lu\r\n", mm_read_mediatime_ms());
 	// WLAN_SCEN_MSG("dhcp stop start= %lu\r\n", mm_read_mediatime_ms());
-	// httpd_stop();
+	httpd_stop();
 	// while (httpd_is_running()) {
 	// vTaskDelay(1);
 	// }
