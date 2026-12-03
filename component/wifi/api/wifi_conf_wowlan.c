@@ -1051,6 +1051,11 @@ int wifi_wowlan_set_pno_scan_ssid(u8 *ssid,
 								  u8  ch_list_len)
 {
 	int ret = 0;
+
+	if (ssid == NULL || ssid_len == 0 || ssid_len > 32) {
+		printf("ERROR: pno ssid %p len %d(1~32)\n\r", ssid, ssid_len);
+		return -1;
+	}
 	rtw_set_pno_scan_ssid(ssid, ssid_len, cur_ch, ch_list, ch_list_len);
 	return ret;
 }
@@ -1065,6 +1070,11 @@ int wifi_wowlan_set_pno_another_band_scan_ssid(u8 *ssid,
 		u8  ch_list_len)
 {
 	int ret = 0;
+
+	if (ssid == NULL || ssid_len == 0 || ssid_len > 32) {
+		printf("ERROR: pno another ssid %p len %d(1~32)\n\r", ssid, ssid_len);
+		return -1;
+	}
 	rtw_set_pno_another_band_scan_ssid(ssid, ssid_len, ch_list, ch_list_len);
 	return ret;
 }
