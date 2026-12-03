@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: dd11a2f78fb43c384bdca3d502d0497b6f637f28
+* feat(video): [amebapro2] add websocket with audio example
+
 SHA-1: 106988ee941b2467ba054d2d09770f28cb4a496b
 * feat(video): [amebapro2] add video_i2c_write_raw and video_i2c_read_raw api
 
