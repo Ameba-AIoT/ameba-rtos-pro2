@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: 23880ffbe0d88afc2d511a02003d0c7a8409cebe
+* fix(wlan): [amebapro2] fix pno offload crash cause by memory overflow
+
 SHA-1: dd11a2f78fb43c384bdca3d502d0497b6f637f28
 * feat(video): [amebapro2] add websocket with audio example
 
