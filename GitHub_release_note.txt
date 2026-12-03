@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: 8eafc4b8d6445e3a0768e85d377251d0660b7cba
+* feat(kvs): [amebapro2] support mbedtls-3.6.5 for kvs webrtc v1 and v2
+
 SHA-1: 23880ffbe0d88afc2d511a02003d0c7a8409cebe
 * fix(wlan): [amebapro2] fix pno offload crash cause by memory overflow
 
