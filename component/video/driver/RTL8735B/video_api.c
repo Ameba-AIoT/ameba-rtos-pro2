@@ -1337,6 +1337,10 @@ int video_buf_calc(int v1_enable, int v1_w, int v1_h, int v1_bps, int v1_shapsho
 		voe_heap_size += v4_w * v4_h * 3 * isp_ch_buf_num[4];
 		//ISP common
 		voe_heap_size += ISP_CREATE_BUF;
+		//enc task is always created, even if only ch4 is used
+		if (!v1_enable && !v2_enable && !v3_enable) {
+			voe_heap_size += ENC_TASK_CREATE_BUF;
+		}
 	}
 
 	video_dprintf(VIDEO_LOG_INF, "v4 = %d,%d,%d\r\n", v4_w, v4_h, voe_heap_size);
