@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: ee30c2f3fe56aeab9d07b3934ab523e2dd3d7546
+* fix(video): [amebapro2] add encoder task heap to video_buf_calc when only ch4 is enabled
+
 SHA-1: acd73196d4c7e527b639d990db7827321d8eb94b
 * fix(video): [amebapro2] update sc231h iq table with HDR mode
 
