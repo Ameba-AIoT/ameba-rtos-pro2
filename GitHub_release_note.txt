@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: f62a718a4606469b3ad05107dd07b5db2a5238d5
+* feat(video): [amebapro2] update sensor driver & setting file
+
 SHA-1: ee30c2f3fe56aeab9d07b3934ab523e2dd3d7546
 * fix(video): [amebapro2] add encoder task heap to video_buf_calc when only ch4 is enabled
 
