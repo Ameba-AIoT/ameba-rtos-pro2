@@ -112,6 +112,9 @@ struct sensor_params_t {
 #define SENSOR_OV50A40_50M      0x61  //  |   v    |   -    |   v    |   -    |    -   |
 #define SENSOR_OS04D10          0x62  //  |   v    |   -    |   -    |   -    |    -   |
 #define SENSOR_OS04E10          0x63  //  |   v    |   -    |   -    |   v    |    -   |
+#define SENSOR_OG02C10          0x64  //  |   v    |   -    |   v    |   -    |    -   |
+#define SENSOR_OG02C10_TRIGGER  0x65  //  |   v    |   -    |   v    |   -    |    -   |
+#define SENSOR_OG02B10          0x66  //  |   v    |   -    |   v    |   -    |    -   |
 /* PRIMESENSOR */
 #define SENSOR_PS5258           0x70  //  |   v    |   -    |   v    |   -    |    -   |
 #define SENSOR_PS5262           0x71  //  |   v    |   -    |   v    |   -    |    -   |
@@ -166,7 +169,7 @@ static const struct sensor_params_t sensor_params[] = {
 	[SENSOR_GC4653]           = {2560, 1440, 24},
 	[SENSOR_GC4663]           = {2560, 1440, 24},  //HDR Mode fps=20
 	[SENSOR_GC4693]           = {2560, 1440, 24},
-	[SENSOR_GC4693_HD]        = {1280,  720, 20},
+	[SENSOR_GC4693_HD]        = {1284,  724, 20},
 	[SENSOR_GC5035]           = {2592, 1944, 15},
 	[SENSOR_GC02M1]           = {1600, 1200, 30},
 	[SENSOR_GC05A2]           = {2592, 1944, 15},
@@ -182,7 +185,7 @@ static const struct sensor_params_t sensor_params[] = {
 	[SENSOR_IMX681_5M]        = {2560, 1920, 30},
 	[SENSOR_IMX681_12M]       = {4016, 3012,  4},
 	[SENSOR_IMX681_12M_SEQ]   = {2128, 1604,  4}, //width = 2008 + 120(overlap) //height = 1506 + 98(overlap)
-	[SENSOR_IMX775]           = {2592, 1944, 15},
+	[SENSOR_IMX775]           = {2592, 1944, 30},
 	/* SOI */
 	[SENSOR_F35]              = {1920, 1080, 30},
 	[SENSOR_F37]              = {1920, 1080, 30},
@@ -217,6 +220,9 @@ static const struct sensor_params_t sensor_params[] = {
 	[SENSOR_OV50A40_50M]      = {2048, 1536, 30},
 	[SENSOR_OS04D10]          = {2560, 1440, 24},
 	[SENSOR_OS04E10]          = {1944, 1944, 20},  //HDR Mode fps=15
+	[SENSOR_OG02C10]          = {1280,  720, 120},
+	[SENSOR_OG02C10_TRIGGER]  = {1280,  720, 120},
+	[SENSOR_OG02B10]          = {1280,  720, 90},
 	/* PRIMESENSOR */
 	[SENSOR_PS5258]           = {1920, 1080, 30},
 	[SENSOR_PS5262]           = {1920, 1080, 30},
