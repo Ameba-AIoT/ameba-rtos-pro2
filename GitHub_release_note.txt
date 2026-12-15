@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: b370b13611f669d5de4c73dfc1fe2e3b6ec84141
+* fix(video): [amebapro2] modify websocket viewer video example
+
 SHA-1: f62a718a4606469b3ad05107dd07b5db2a5238d5
 * feat(video): [amebapro2] update sensor driver & setting file
 
