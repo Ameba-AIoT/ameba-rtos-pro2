@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: 4db7a0f409f367d0e0a3c4859c087e95c93ff424
+* feat(mbedtls): [amebapro2] add mbedtls-4.1.2
+
 SHA-1: b370b13611f669d5de4c73dfc1fe2e3b6ec84141
 * fix(video): [amebapro2] modify websocket viewer video example
 
