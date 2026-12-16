@@ -980,7 +980,11 @@ int tls_connection_prf(void *tls_ctx, struct tls_connection *conn,
 //	dump_buf(session->master, 48);
 
 	if (conn->tls_prf != NULL) {
+#if defined(MBEDTLS_VERSION_NUMBER) && (MBEDTLS_VERSION_NUMBER >= 0x04010200)
+		ret = conn->tls_prf(session->secret, 48, label, rnd, 64, out, out_len);
+#else
 		ret = conn->tls_prf(session->master, 48, label, rnd, 64, out, out_len);
+#endif
 	}
 
 	os_free(rnd, 0);
