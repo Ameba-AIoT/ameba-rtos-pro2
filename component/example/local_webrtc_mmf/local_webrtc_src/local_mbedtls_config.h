@@ -45,3 +45,12 @@
 #include "mbedtls/mbedtls_config.h"
 
 #undef MBEDTLS_FS_IO
+
+/*
+ * MBEDTLS_SSL_DTLS_SRTP changes the layout of mbedtls_ssl_config/context, so it
+ * must be enabled in the mbedtls library's own mbedtls_config.h (see readme);
+ * defining it only here would cause a library/application ABI mismatch.
+ */
+#if !defined(MBEDTLS_SSL_DTLS_SRTP)
+#error "MBEDTLS_SSL_DTLS_SRTP is not enabled, please enable it in component/ssl/mbedtls-3.x/include/mbedtls/mbedtls_config.h (see local_webrtc_mmf/readme.md)"
+#endif

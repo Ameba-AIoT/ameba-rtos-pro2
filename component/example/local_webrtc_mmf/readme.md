@@ -68,13 +68,27 @@ but you can verify them in the corresponding SDK files.
 
 ### mbedTLS version
 
-Set the mbedTLS version to **3.0.0** in `project/realtek_amebapro2_v0_example/GCC-RELEASE/config.cmake`:
+Set the mbedTLS version to **3.x** (e.g. **3.6.5**) in `project/realtek_amebapro2_v0_example/GCC-RELEASE/config.cmake`:
 
 ```cmake
-set(mbedtls "mbedtls-3.0.0")
+set(mbedtls "mbedtls-3.6.5")
 ```
 
 The WebRTC protocol stack uses DTLS-SRTP key derivation, which requires `mbedtls-3.x` features.
+`mbedtls-2.x` is not supported, and cmake stops with an error if `mbedtls-4.x` is selected.
+Use a clean build directory after changing the mbedTLS version.
+
+### mbedTLS DTLS-SRTP (manual step)
+
+Enable `MBEDTLS_SSL_DTLS_SRTP` in `component/ssl/mbedtls-3.6.5/include/mbedtls/mbedtls_config.h`
+(it is disabled by default and changes the library's struct layout, so it cannot be enabled
+from this example's private config):
+
+```c
+#define MBEDTLS_SSL_DTLS_SRTP
+```
+
+The build fails with an explicit `#error` if it is not enabled.
 
 ### mbedTLS FS_IO (automatically disabled)
 
@@ -82,6 +96,8 @@ The cmake disables `MBEDTLS_FS_IO` because `<dirent.h>` is not supported on ARM 
 newlib. This is done via a custom config file (`local_webrtc_src/local_mbedtls_config.h`)
 that wraps the default config and undefines `MBEDTLS_FS_IO`, passed through the
 `MBEDTLS_CONFIG_FILE` compile definition. The SDK's original config file is never modified.
+Note this differs from `kvs_webrtc_mmf` / `kvs_webrtc_v2_mmf`, which require `MBEDTLS_FS_IO`
+to be enabled in `mbedtls_config.h`.
 
 ### lwIP IPv6 support (automatically enabled)
 

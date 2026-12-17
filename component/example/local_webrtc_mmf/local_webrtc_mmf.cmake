@@ -80,21 +80,26 @@ endif()
 # --- Check that mbedTLS version is 3.x ---------------------------------------
 # The shared WebRTC DTLS code calls mbedtls 3.x specific APIs:
 #   mbedtls_ssl_config_free(), mbedtls_ssl_conf_dtls_srtp_protection_profiles(),
-#   mbedtls_ssl_get_dtls_srtp_protection_profile(), etc.
-# These do not exist in mbedtls-2.x.
-# The user should set mbedtls to "mbedtls-3.0.0" in config.cmake.
-# We do NOT modify config.cmake — we check and skip gracefully.
+#   mbedtls_ssl_get_dtls_srtp_negotiation_result(), etc.
+# These do not exist in mbedtls-2.x, and the shared code does not support
+# mbedtls-4.x yet.
+# The user should set mbedtls to "mbedtls-3.6.5" in config.cmake.
+# We do NOT modify config.cmake — we check and stop/skip accordingly.
+if("${mbedtls}" MATCHES "^mbedtls-4")
+    message(FATAL_ERROR "local_webrtc_mmf does not support ${mbedtls} yet, please set mbedtls to mbedtls-3.x (e.g. mbedtls-3.6.5) in config.cmake")
+endif()
 if(NOT "${mbedtls}" MATCHES "^mbedtls-3")
     message(WARNING
         "\n"
         "==========================================================================\n"
         "mbedTLS version ${mbedtls} is not supported.\n"
-        "The local_webrtc_mmf example requires mbedtls-3.0.0 for DTLS-SRTP support.\n"
+        "The local_webrtc_mmf example requires mbedtls-3.x (e.g. mbedtls-3.6.5)\n"
+        "for DTLS-SRTP support.\n"
         "\n"
         "To fix, set the following in project/realtek_amebapro2_v0_example/"
         "GCC-RELEASE/config.cmake:\n"
         "\n"
-        "  set(mbedtls \"mbedtls-3.0.0\")\n"
+        "  set(mbedtls \"mbedtls-3.6.5\")\n"
         "\n"
         "The local_webrtc_mmf example will be SKIPPED in this build.\n"
         "==========================================================================\n")
@@ -118,13 +123,13 @@ list(APPEND app_example_flags
     USE_VIDEO_CODEC_H265=0
     MEDIA_PORT_ENABLE_AUDIO_RECV=1
     LWIP_IPV6=1
-    # Needed by mbedtls-3.0.0/library/aes_alt.c for hardware AES DMA.
+    # Needed by mbedtls-3.x/library/aes_alt.c for hardware AES DMA.
     # Normally defined in the Realtek "mbedtls/config.h" wrapper, but we
     # use MBEDTLS_CONFIG_FILE to provide our own config and do NOT include
     # the Realtek wrapper (which also defines CONFIG_SSL_RESUME, causing a
     # heap corruption boot crash on this platform).
     RTL_CRYPTO_FRAGMENT=65536
-    # DTLS cookie support in the SDK's mbedtls-3.0.0 fork is guarded by
+    # DTLS cookie support in the SDK's mbedtls-3.x fork is guarded by
     # CONFIG_SSL_RESUME. Without it, mbedtls_ssl_conf_dtls_cookies() is
     # compiled out and the DTLS handshake fails with INVALID_MAC.
     CONFIG_SSL_RESUME=1
