@@ -46,6 +46,7 @@ __attribute__((section(".retention.data"))) uint16_t retention_deauth_count __at
 
 
 static uint8_t wowlan_wake_reason = 0;
+static uint16_t reason_code = 0;
 static uint32_t pm_reason = 0;
 static uint8_t suspend_wakeup = 0;
 static uint8_t suspend_fail = 0;
@@ -97,8 +98,7 @@ static uint8_t sleeptime_threshold_l = 0;
 static uint8_t sleeptime_threshold_h = 0;
 static uint32_t bcn_cnt = 0;
 
-#define SLEEPTIME_THRESHOLD_L 	(2 * 60 * 60)
-#define SLEEPTIME_THRESHOLD_H 	(4 * 60 * 60)
+#define SLEEPTIME_THRESHOLD 	(2 * 60 * 60)
 #if LONG_RUN_TEST
 #define RECV_BCN_THRESHOLD		5
 #else
@@ -191,9 +191,9 @@ uint8_t get_dtim_weight(uint64_t sleep_time)
 
 	if (sleep_time < (6 * 60 * 60)) {
 		weight = 1;
-	} else if ((sleep_time > (6 * 60 * 60)) && (sleep_time < (12 * 60 * 60))) {
+	} else if ((sleep_time >= (6 * 60 * 60)) && (sleep_time < (12 * 60 * 60))) {
 		weight = 2;
-	} else if (sleep_time > (12 * 60 * 60)) {
+	} else if (sleep_time >= (12 * 60 * 60)) {
 		weight = 3;
 	}
 
@@ -471,50 +471,55 @@ void tcp_app_task(void *param)
 	uint8_t level = rtl8735b_get_dynamic_dtim_level();
 	uint8_t dtim_max =  10 - (10 % level);
 	uint8_t weight = get_dtim_weight(sleep_duration);
+	uint8_t dtim_min = rtl8735b_get_beacon_interval();
 
 	printf("\r\nsleep duration %llu pre_dtim %d  bcn_cnt %d\r\n", sleep_duration, pre_dtim, bcn_cnt);
-	printf("\r\nlevel %d weight %d dtim_max %d\r\n", level, weight, dtim_max);
+	printf("\r\nlevel %d weight %d dtim_max %d dtim_min = %d\r\n", level, weight, dtim_max, dtim_min);
+
+	if (pre_dtim != 0) {
+		if (pre_dtim > dtim_max) {
+			pre_dtim = dtim_max;
+		} else if (pre_dtim < dtim_min) {
+			pre_dtim = dtim_min;
+		}
+	}
 
 	wowlan_dtim2 = pre_dtim;
 	if (pm_reason & BIT(3)) {
 		if (wowlan_wake_reason) { //wlan wake
-			if (wowlan_wake_reason == TX_TCP_SEND_LIMIT || wowlan_wake_reason == FW_BCN_TO_WAKEUP || wowlan_wake_reason == RX_TCP_FIN_PKT ||
-				wowlan_wake_reason == RX_TCP_RST_PKT || wowlan_wake_reason == RX_DEAUTH ||
-				wowlan_wake_reason == RX_DISASSOC) {
-				if (sleep_duration < SLEEPTIME_THRESHOLD_L) {
-					uint32_t keep_alive_fail_time = keepalive_idle * 3;
-					if ((wowlan_wake_reason == RX_TCP_FIN_PKT || wowlan_wake_reason == RX_TCP_RST_PKT || wowlan_wake_reason == TX_TCP_SEND_LIMIT) &&
-						(sleep_duration < keep_alive_fail_time)) {
-						printf("\r\ntcp layer issue, do not adjust dtim\r\n");
-					} else {
-						if (wowlan_dtim2 == 1) {
-							wowlan_dtim2 = 1;
-						} else {
-							wowlan_dtim2 = pre_dtim - level;
-							if (wowlan_dtim2 == 0) {
-								wowlan_dtim2 = 1;
-							}
-						}
-					}
-				} else if (sleep_duration > SLEEPTIME_THRESHOLD_H) {
-					if (wowlan_dtim2 == 1) {
-						wowlan_dtim2 = level + (level * (weight - 1));
-					} else {
-						wowlan_dtim2 = pre_dtim + (level * weight);
-						if (wowlan_dtim2 > dtim_max) {
-							wowlan_dtim2 = dtim_max;
-						}
-					}
+			//layer 2 issue only: 0x74 beacon timeout / 0x08 deauth / 0x04 disassoc
+			//deauth/disassoc accepted reason codes: 1, 2, 3, 6, 7, 15 (all others excluded)
+			uint8_t l2_issue = 0;
+			if (wowlan_wake_reason == FW_BCN_TO_WAKEUP) {
+				l2_issue = 1;
+			} else if (wowlan_wake_reason == RX_DEAUTH || wowlan_wake_reason == RX_DISASSOC) {
+				printf("\r\nl2 reason code %d\r\n", reason_code);
+				if (reason_code == 1 || reason_code == 2 || reason_code == 3 ||
+					reason_code == 6 || reason_code == 7 || reason_code == 15) {
+					l2_issue = 1;
 				}
-			} else if (wowlan_wake_reason == RX_TCP_WITH_PAYLOAD || wowlan_wake_reason == RX_UNICAST_PKT) {
-				if (bcn_cnt > RECV_BCN_THRESHOLD) {
-					if (wowlan_dtim2 == 1) {
-						wowlan_dtim2 = level + (level * (weight - 1));
+				//reset after l2 issue confirmed
+				reason_code = 0;
+			}
+
+			if (l2_issue) {
+				if (sleep_duration < SLEEPTIME_THRESHOLD) {
+					if (wowlan_dtim2 == dtim_min) {
+						wowlan_dtim2 = dtim_min;
 					} else {
-						wowlan_dtim2 = pre_dtim + (level * weight);
-						if (wowlan_dtim2 > dtim_max) {
-							wowlan_dtim2 = dtim_max;
+						wowlan_dtim2 = (pre_dtim > level) ? (pre_dtim - level) : dtim_min;
+						if (wowlan_dtim2 < dtim_min) {
+							wowlan_dtim2 = dtim_min;
 						}
+					}
+					printf("\r\nl2 issue, dtim down to %d\r\n", wowlan_dtim2);
+				}
+			} else if (wowlan_wake_reason == RX_TCP_WITH_PAYLOAD || wowlan_wake_reason == RX_UNICAST_PKT ||
+					   wowlan_wake_reason == MQTT_FW_RX_TCP_PKT_WAKEUP) {
+				if (bcn_cnt > RECV_BCN_THRESHOLD) {
+					wowlan_dtim2 = pre_dtim + (level * weight);
+					if (wowlan_dtim2 > dtim_max) {
+						wowlan_dtim2 = dtim_max;
 					}
 				}
 			}
@@ -524,13 +529,9 @@ void tcp_app_task(void *param)
 	} else if (pm_reason & (BIT(9) | BIT(10) | BIT(11) | BIT(12))) { //GPIO wake
 		if (wowlan_dtim2 != 0) {
 			if (bcn_cnt > RECV_BCN_THRESHOLD) {
-				if (wowlan_dtim2 == 1) {
-					wowlan_dtim2 = level + (level * (weight - 1));
-				} else {
-					wowlan_dtim2 = pre_dtim + (level * weight);
-					if (wowlan_dtim2 > dtim_max) {
-						wowlan_dtim2 = dtim_max;
-					}
+				wowlan_dtim2 = pre_dtim + (level * weight);
+				if (wowlan_dtim2 > dtim_max) {
+					wowlan_dtim2 = dtim_max;
 				}
 			}
 		} else {
@@ -543,20 +544,16 @@ void tcp_app_task(void *param)
 		if (suspend_fail && (pre_dtim != 0)) {
 			printf("\r\nsuspend fail %d, suspend wakeup reason %d\r\n", suspend_fail, suspend_wakeup);
 			if (suspend_wakeup == 0x74) {
-				wowlan_dtim2 = 1;
+				wowlan_dtim2 = dtim_min;
 			} else {
 				wowlan_dtim2 = pre_dtim;
 			}
 		} else {
 			if (wowlan_dtim2 != 0) {
 				if (bcn_cnt > RECV_BCN_THRESHOLD) {
-					if (wowlan_dtim2 == 1) {
-						wowlan_dtim2 = level + (level * (weight - 1));
-					} else {
-						wowlan_dtim2 = pre_dtim + (level * weight);
-						if (wowlan_dtim2 > dtim_max) {
-							wowlan_dtim2 = dtim_max;
-						}
+					wowlan_dtim2 = pre_dtim + (level * weight);
+					if (wowlan_dtim2 > dtim_max) {
+						wowlan_dtim2 = dtim_max;
 					}
 				}
 			} else {
@@ -945,6 +942,29 @@ void main(void)
 				sleep_duration = rtl8735b_wowlan_get_sleep_duration();
 				extern uint8_t rtl8735b_wowlan_get_pre_dtim(void);
 				pre_dtim = rtl8735b_wowlan_get_pre_dtim();
+
+				//parse deauth(0x08)/disassoc(0x04) wakeup frame for 802.11 reason code
+				if (wowlan_wake_reason == RX_DEAUTH || wowlan_wake_reason == RX_DISASSOC) {
+					uint32_t packet_len = 0;
+					uint8_t *wakeup_packet = rtl8735b_read_wakeup_packet(&packet_len, wowlan_wake_reason);
+					if (wakeup_packet) {
+#if 1
+						int i = 0;
+						do {
+							printf("packet content[%d] = 0x%02X%02X%02X%02X\r\n", i, wakeup_packet[i + 3], wakeup_packet[i + 2], wakeup_packet[i + 1], wakeup_packet[i]);
+							if (i >= packet_len) {
+								break;
+							}
+							i += 4;
+						} while (1);
+#endif
+						if ((*wakeup_packet == 0xC0) || (*wakeup_packet == 0xA0)) {
+							memcpy(&reason_code, &wakeup_packet[24], 2);
+							printf("reason_code = 0x%X\r\n", reason_code);
+						}
+						free(wakeup_packet);
+					}
+				}
 				if (wowlan_wake_reason == RX_TCP_WITH_PAYLOAD) {
 					wlan_mcu_ok = 1;
 

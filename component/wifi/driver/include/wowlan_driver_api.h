@@ -167,6 +167,10 @@ void rtw_hal_set_arpreq_period(u8 period);
 //return@
 //return the dtim level
 uint8_t rtl8735b_get_dynamic_dtim_level(void);
+//get the current AP beacon interval
+//return@
+//beacon interval, unit 100ms
+uint8_t rtl8735b_get_beacon_interval(void);
 //Read debug infor frome wowlan fw
 //param@
 //uint8_t log_en                Enable print debug info
