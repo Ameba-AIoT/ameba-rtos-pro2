@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: 208dba0086d63a5076b829a1e50425f8bc986430
+* fix(video): [amebapro2] update local webrtc example
+
 SHA-1: 4db7a0f409f367d0e0a3c4859c087e95c93ff424
 * feat(mbedtls): [amebapro2] add mbedtls-4.1.2
 
