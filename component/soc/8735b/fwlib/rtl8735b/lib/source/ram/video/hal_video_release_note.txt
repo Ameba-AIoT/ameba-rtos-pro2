@@ -1,3 +1,16 @@
+<12/25/2026 12:00 Juling>
+Version : RTL8735B_VOE_1.7.4.0
+Modified Files:
+All
+Change Notes:
+
+	ISP/sensor related
+	1. Fix VOE error code always 0 issue
+
+	Video/ENC related
+	1. Fix JPEG output fps issue
+
+--------------------------------------------------------------------------
 <11/27/2026 12:00 Juling>
 Version : RTL8735B_VOE_1.7.3.0
 Modified Files:
