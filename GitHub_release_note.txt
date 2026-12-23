@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: f21354d0c61f821e9affb709b381f6a744c6b661
+* feat(video): [amebapro2] sync voe to 1.7.4.0
+
 SHA-1: 208dba0086d63a5076b829a1e50425f8bc986430
 * fix(video): [amebapro2] update local webrtc example
 
