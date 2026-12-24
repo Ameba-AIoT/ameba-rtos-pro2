@@ -219,7 +219,7 @@ static const struct sensor_params_t sensor_params[] = {
 	[SENSOR_OV50A40]          = {2048, 1536, 30},
 	[SENSOR_OV50A40_50M]      = {2048, 1536, 30},
 	[SENSOR_OS04D10]          = {2560, 1440, 24},
-	[SENSOR_OS04E10]          = {1944, 1944, 20},  //HDR Mode fps=15
+	[SENSOR_OS04E10]          = {2048, 2048, 20},  //HDR Mode fps=15
 	[SENSOR_OG02C10]          = {1280,  720, 120},
 	[SENSOR_OG02C10_TRIGGER]  = {1280,  720, 120},
 	[SENSOR_OG02B10]          = {1280,  720, 90},
