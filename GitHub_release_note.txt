@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: 2ee8ce5a0e8268230d05fc42299f3eea73e0bf89
+* feat(video): [amebapro2] update sensor driver
+
 SHA-1: f21354d0c61f821e9affb709b381f6a744c6b661
 * feat(video): [amebapro2] sync voe to 1.7.4.0
 
