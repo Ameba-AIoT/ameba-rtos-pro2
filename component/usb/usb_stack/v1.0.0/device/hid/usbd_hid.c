@@ -593,12 +593,14 @@ static int hid_set_config(usb_dev_t *dev, u8 config)
 	ep_intr_in->xfer_state = 0;
 	ep_intr_in->is_busy = 0U;
 	info->mps = (dev->dev_speed == USB_SPEED_HIGH) ? USBD_HID_HS_INT_MAX_PACKET_SIZE : USBD_HID_FS_INT_MAX_PACKET_SIZE;
+	info->binterval = (dev->dev_speed == USB_SPEED_HIGH) ? 4U : 10U;
 	usbd_ep_init(dev, ep_intr_in);
 
 #ifdef CONFIG_USBD_HID_KEYBOARD
 	/* Init INTR OUT EP */
 	info = &ep_intr_out->info;
 	info->mps = (dev->dev_speed == USB_SPEED_HIGH) ? USBD_HID_HS_INT_MAX_PACKET_SIZE : USBD_HID_FS_INT_MAX_PACKET_SIZE;
+	info->binterval = (dev->dev_speed == USB_SPEED_HIGH) ? 4U : 10U;
 	usbd_ep_init(dev, ep_intr_out);
 	/* Prepare to receive next INTR OUT packet */
 	usbd_hid_receive();
