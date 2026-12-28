@@ -8,6 +8,7 @@
 #include "ex_api.h"
 #include "imu/inv_imu_driver.h"
 #include "icm42670p_hal.h"
+#include "gyrosensor_api.h"
 
 static i2c_t i2cmaster;
 static int icm42670p_inited = 0;
@@ -110,6 +111,17 @@ uint8_t icm42670p_i2c_init(void)
 		return rc;
 	}
 
+#if !IGN_ACC_DATA
+    // Set Accel mode (16g, 800Hz)
+    rc = inv_imu_set_accel_fsr(&icm_driver, ACCEL_CONFIG0_FS_SEL_16g);
+    rc |= inv_imu_set_accel_frequency(&icm_driver, ACCEL_CONFIG0_ODR_800_HZ);
+    rc |= inv_imu_enable_accel_low_noise_mode(&icm_driver);
+    if (rc != 0) {
+        printf("ICM42670P or ICM42607P: set Accel mode failed.\r\n");
+        return rc;
+    }
+#endif
+
 	icm42670p_inited = 1;
 	return 0;
 }
@@ -182,6 +194,17 @@ uint8_t icm42670p_i2c_init_with_pin(uint32_t sda, uint32_t scl)
 		printf("ICM42670P or ICM42607P: set Gyro mode failed.\r\n");
 		return rc;
 	}
+
+#if !IGN_ACC_DATA
+    // Set Accel mode (16g, 800Hz)
+    rc = inv_imu_set_accel_fsr(&icm_driver, ACCEL_CONFIG0_FS_SEL_16g);
+    rc |= inv_imu_set_accel_frequency(&icm_driver, ACCEL_CONFIG0_ODR_800_HZ);
+    rc |= inv_imu_enable_accel_low_noise_mode(&icm_driver);
+    if (rc != 0) {
+        printf("ICM42670P or ICM42607P: set Accel mode failed.\r\n");
+        return rc;
+    }
+#endif
 
 	icm42670p_inited = 1;
 	return 0;

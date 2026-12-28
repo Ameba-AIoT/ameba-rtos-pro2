@@ -120,6 +120,23 @@ int gyroscope_fifo_init(void);
 int gyroscope_fifo_read(gyro_data_t *data, uint16_t len);
 
 int gyroscope_reset_fifo(void);
+
+// Calibration offsets (stored in NOR flash, applied to every gyroscope_fifo_read() sample)
+#define GYRO_CALIB_SAMPLE_COUNT     100
+
+// Load calibration offsets from flash into RAM (called lazily by gyroscope_fifo_read()).
+int gyroscope_calib_load(void);
+
+// Persist calibration offsets to flash and apply them immediately.
+int gyroscope_calib_save(const float gyro_offset_dps[3], const float accel_offset_g[3]);
+
+// Read the currently applied calibration offsets from RAM.
+int gyroscope_calib_get_offsets(float gyro_offset_dps[3], float accel_offset_g[3]);
+
+// Sample GYRO_CALIB_SAMPLE_COUNT raw readings and return their averages.
+// *sample_count receives the number of samples actually collected.
+// Returns 0 when the full sample count was collected, < 0 otherwise.
+int gyroscope_calib_sample(float gyro_avg_dps[3], float accel_avg_g[3], int *sample_count);
 #if EVB_GSENSOR == 1
 #if defined(AI_DEMO_MPU6050)
 #define GYROSENSOR_I2C_MTR_SDA  PF_2

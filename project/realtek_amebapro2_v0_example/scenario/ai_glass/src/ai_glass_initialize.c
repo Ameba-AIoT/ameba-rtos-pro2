@@ -5,6 +5,7 @@
  *
  ******************************************************************************/
 #include <platform_opts.h>
+#include <math.h>
 #include "FreeRTOS.h"
 #include "task.h"
 #include <platform_stdlib.h>
@@ -3074,6 +3075,62 @@ void ai_glass_live_stop(uartcmdpacket_t *param)
 }
 
 // UART_RX_OPC_CMD_GET_WIFI_PARAMETER
+// G-sensor calibration callback for mode 4 of GET_WIFI_PARAMETER.
+// Reads GYRO_CALIB_SAMPLE_COUNT (100) G-sensor samples and averages them
+// (same method as the AT+CALIGSENSOR command).
+//   - Success: |gyro avg| <= 20 dps and |accel avg| <= 0.3 g on every axis.
+//     The offsets are written to flash (applied to all reads after reboot)
+//     and status 0 is returned with zero offsets.
+//   - Failure: status 1 is returned together with the 6 averaged offsets.
+#define GSENSOR_CALIB_GYRO_LIMIT_DPS    20.0f
+#define GSENSOR_CALIB_ACCEL_LIMIT_G     0.3f
+
+static uint8_t ai_glass_gsensor_calib_cb(float gyro_offset_dps[3], float accel_offset_g[3])
+{
+	float gyro_avg[3] = {0.0f, 0.0f, 0.0f};
+	float accel_avg[3] = {0.0f, 0.0f, 0.0f};
+	int sample_count = 0;
+
+	AI_GLASS_INFO("G-sensor calibration start\r\n");
+	int ret = gyroscope_calib_sample(gyro_avg, accel_avg, &sample_count);
+	AI_GLASS_MSG("G-sensor calibration samples: %d\r\n", sample_count);
+	AI_GLASS_MSG("Gyro avg (dps): X %f Y %f Z %f\r\n", gyro_avg[0], gyro_avg[1], gyro_avg[2]);
+	AI_GLASS_MSG("Accel avg (g): X %f Y %f Z %f\r\n", accel_avg[0], accel_avg[1], accel_avg[2]);
+
+	if (ret != 0) {
+		AI_GLASS_ERR("G-sensor calibration sampling failed (%d)\r\n", ret);
+		memcpy(gyro_offset_dps, gyro_avg, sizeof(gyro_avg));
+		memcpy(accel_offset_g, accel_avg, sizeof(accel_avg));
+		return 1;
+	}
+
+	int pass = 1;
+	for (int i = 0; i < 3; i++) {
+		if (!(fabsf(gyro_avg[i]) <= GSENSOR_CALIB_GYRO_LIMIT_DPS)) {
+			pass = 0;
+		}
+		if (!(fabsf(accel_avg[i]) <= GSENSOR_CALIB_ACCEL_LIMIT_G)) {
+			pass = 0;
+		}
+	}
+
+	if (pass) {
+		if (gyroscope_calib_save(gyro_avg, accel_avg) != 0) {
+			AI_GLASS_ERR("G-sensor calibration: save to flash failed\r\n");
+			memcpy(gyro_offset_dps, gyro_avg, sizeof(gyro_avg));
+			memcpy(accel_offset_g, accel_avg, sizeof(accel_avg));
+			return 1;
+		}
+		AI_GLASS_MSG("G-sensor calibration success, offsets saved to flash\r\n");
+		return 0;
+	}
+
+	AI_GLASS_WARN("G-sensor calibration out of range, offsets not saved\r\n");
+	memcpy(gyro_offset_dps, gyro_avg, sizeof(gyro_avg));
+	memcpy(accel_offset_g, accel_avg, sizeof(accel_avg));
+	return 1;
+}
+
 static void ai_glass_get_wifi_parameter(uartcmdpacket_t *param) {
 	AI_GLASS_INFO("get UART_RX_OPC_CMD_GET_WIFI_PARAMETER\r\n");
 	uartpacket_t *query_pkt = (uartpacket_t *) & (param->uart_pkt);
@@ -3133,6 +3190,19 @@ static void ai_glass_get_wifi_parameter(uartcmdpacket_t *param) {
         } else {
             printf("UART send failed: %d\n", status);
         }
+	} else if (mode == 4) {
+		// G-sensor calibration: the registered gsensor_calib_cb_t callback
+		// (see uart_cmd_register_gsensor_calib_cb) provides status + 6 float offsets,
+		// which uart_resp_get_wifi_parameter packs into the 0x841F response.
+		uint8_t dummy[1] = {0};
+		size_t length = 0;
+		int status = uart_resp_get_wifi_parameter(param, dummy, length, sensor_flag, enable_gsensor, storage_flag);
+
+		if (status == 0) {
+			printf("Gsensor calibration result sent successfully\n");
+		} else {
+			printf("UART send failed: %d\n", status);
+		}
 	} else {
 		uint8_t dummy[1] = {0};
         size_t length = 0;
@@ -3313,6 +3383,8 @@ static rxopc_item_t rx_opcode_basic_items[ ] = {
 void uart_fun_regist(void)
 {
 	uart_service_add_table(rx_opcode_basic_items, sizeof(rx_opcode_basic_items) / sizeof(rx_opcode_basic_items[0]));
+	// Mode 4 (G-sensor calibration) of GET_WIFI_PARAMETER.
+	uart_cmd_register_gsensor_calib_cb(ai_glass_gsensor_calib_cb);
 }
 
 #if EXTDISK_LOG
