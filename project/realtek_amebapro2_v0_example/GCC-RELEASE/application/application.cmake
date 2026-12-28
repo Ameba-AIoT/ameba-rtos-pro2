@@ -314,6 +314,7 @@ list(
 	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/msc/usbd_msc.c
 	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/msc/usbd_scsi.c
 	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/hid/usbd_hid.c
+	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/hid/usbd_hid_combo.c
 	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/dfu/usbd_dfu.c
 	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/uvc/usbd_uvc.c
 	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/uvc/usbd_uvc_descriptor.c
@@ -352,6 +353,7 @@ set_source_files_properties(
 	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/msc/usbd_msc.c
 	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/msc/usbd_scsi.c
 	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/hid/usbd_hid.c
+	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/hid/usbd_hid_combo.c
 	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/dfu/usbd_dfu.c
 	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/uvc/usbd_uvc.c
 	${sdk_root}/component/usb/usb_stack/${usb_stack_ver}/device/uvc/usbd_uvc_descriptor.c
