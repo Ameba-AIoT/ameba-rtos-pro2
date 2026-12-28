@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: c5e488fd73f30e6b0e14e63d415a579587f41d2b
+* fix(video): [amebapro2] update sensor_gc4663.bin
+
 SHA-1: 2ee8ce5a0e8268230d05fc42299f3eea73e0bf89
 * feat(video): [amebapro2] update sensor driver
 
