@@ -209,13 +209,17 @@ typedef enum {
 	NIGHT_MODE,
 } day_night_mode_change_t;
 
-static void fps_change(day_night_mode_change_t mode, int sensor_fps, rate_ctrl_s *rc, bps_stbl_ctrl_param_t *bps_stbl_ctrl_param, uint32_t *fps_stage, uint32_t *gop_stage)
+static void fps_change(day_night_mode_change_t mode, int sensor_fps, rate_ctrl_s *rc, bps_stbl_ctrl_param_t *bps_stbl_ctrl_param, uint32_t *fps_stage,
+					   uint32_t *gop_stage)
 {
 #if BPS_STABLE_CONTROL
 	mm_module_ctrl(video_v1_ctx, CMD_VIDEO_BPS_STBL_CTRL_EN, 0);
 #endif
+	// This example uses a fixed fps for each mode (sensor max fps = min fps), and the ISP stream fps
+	// of ch0 is set to the same value. It does not cover variable sensor fps (max fps > min fps).
 	video_set_sensor_fps(sensor_fps, sensor_fps);
-	if(video_wait_target_fps(V1_CHANNEL, sensor_fps, 500) == OK) {
+	mm_module_ctrl(video_v1_ctx, CMD_VIDEO_ISPFPS, sensor_fps);
+	if (video_wait_target_fps(V1_CHANNEL, sensor_fps, 500) == OK) {
 		//Set Encode configuration
 		mm_module_ctrl(video_v1_ctx, CMD_VIDEO_SET_MULTI_RCCTRL, (int)rc);
 #if BPS_STABLE_CONTROL
@@ -258,7 +262,7 @@ static void day_night_mode_change(day_night_mode_change_t mode)
 		fps_change(mode, NIGHT_FPS, &rc_ctrl_night, NULL, NULL, NULL);
 #endif
 	}
-};
+}
 
 static int md_delay_start = 1000; //start md 1000ms after mode change to prevent false alarm
 void mmf2_video_example_v1_day_night_change_init(void)
@@ -337,6 +341,7 @@ void mmf2_video_example_v1_day_night_change_init(void)
 	if (md_ctx) {
 		mm_module_ctrl(md_ctx, CMD_EIP_SET_PARAMS, (int)&md_param_day);
 		mm_module_ctrl(md_ctx, CMD_EIP_SET_MD_MASK, (int) & (md_config_day.md_mask));
+		mm_module_ctrl(md_ctx, CMD_EIP_SET_MD_CONFIG, (int)&md_config_day);
 		mm_module_ctrl(md_ctx, CMD_EIP_SET_MD_DISPPOST, (int)md_process);
 		mm_module_ctrl(md_ctx, CMD_EIP_SET_MD_EN, 1);
 		mm_module_ctrl(md_ctx, CMD_EIP_SET_STATUS, EIP_STATUS_START);
@@ -402,8 +407,8 @@ void mmf2_video_example_v1_day_night_change_init(void)
 		printf("change to night mode %d\r\n", i);
 		//--------------------------------------------
 		// DAY -> NIGHT
-		// 1. clean MD OSD drawing
-		// 2. stop MD
+		// 1. stop MD
+		// 2. clean MD OSD drawing
 		// 3. change to gray mode
 		// 4. switch night mode ircut settings
 		// 5. switch night mode IQ table
@@ -412,8 +417,8 @@ void mmf2_video_example_v1_day_night_change_init(void)
 		// 8. start MD
 		//--------------------------------------------
 #if USE_MD
-		md_osd_cleanup();
 		mm_module_ctrl(md_ctx, CMD_EIP_SET_STATUS, EIP_STATUS_STOP); //stop eip handle before changing iq table
+		md_osd_cleanup();
 #endif
 		day_night_mode_change(NIGHT_MODE);
 #if USE_MD
@@ -428,8 +433,8 @@ void mmf2_video_example_v1_day_night_change_init(void)
 		printf("change to day mode %d\r\n", i);
 		//--------------------------------------------
 		// NIGHT -> DAY
-		// 1. clean MD OSD drawing
-		// 2. stop MD
+		// 1. stop MD
+		// 2. clean MD OSD drawing
 		// 3. switch day mode ircut settings
 		// 4. switch day mode IQ table
 		// 5. change to rgb mode
@@ -438,8 +443,8 @@ void mmf2_video_example_v1_day_night_change_init(void)
 		// 8. start MD
 		//--------------------------------------------
 #if USE_MD
-		md_osd_cleanup();
 		mm_module_ctrl(md_ctx, CMD_EIP_SET_STATUS, EIP_STATUS_STOP); //stop eip handle before changing iq table
+		md_osd_cleanup();
 #endif
 		day_night_mode_change(DAY_MODE);
 #if USE_MD

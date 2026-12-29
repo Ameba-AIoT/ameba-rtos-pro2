@@ -567,17 +567,9 @@ int video_ctrl(int ch, int cmd, int arg)
 	}
 	break;
 	case VIDEO_ISPFPS: {
-		int video_type = voe_info.ch_info[ch].param.type;
 		ret = hal_video_set_isp_stream_fps(ch, arg);
 		if (ret == OK) {
 			voe_info.ch_info[ch].isp_fps = arg;
-		}
-		if (video_type != VIDEO_NV12 && video_type != VIDEO_NV16 && video_type != VIDEO_RGB) {
-			//sync isp fps to rc control
-			rate_ctrl_s rc_ctrl;
-			memset(&rc_ctrl, 0x0, sizeof(rate_ctrl_s));
-			rc_ctrl.isp_fps = arg;
-			video_set_rc(ch, &rc_ctrl);
 		}
 	}
 	break;
