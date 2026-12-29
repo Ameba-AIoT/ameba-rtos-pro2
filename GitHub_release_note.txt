@@ -1,6 +1,9 @@
 
 GitHub Update Note, sync with 9.6_r
 
+SHA-1: ea9266f0fb25a02a9f61b938940576d84caadb36
+* fix(video): [amebapro2] set isp stream fps in day night change example
+
 SHA-1: c5e488fd73f30e6b0e14e63d415a579587f41d2b
 * fix(video): [amebapro2] update sensor_gc4663.bin
 
