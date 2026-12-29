@@ -130,4 +130,33 @@ int uart_resp_live_stop(uartcmdpacket_t *param, uint8_t resp_stat);
 // UART_RX_OPC_CMD_GET_WIFI_PARAMETER
 int uart_resp_get_wifi_parameter(uartcmdpacket_t *param, uint8_t *buf, size_t length, unsigned char sensor_flag, bool enable_gsensor, unsigned char storage_flag);
 
+/*
+ * GET_WIFI_PARAMETER mode 4: G-sensor calibration.
+ *
+ * The application registers a callback that performs the G-sensor calibration and
+ * returns the result. When GET_WIFI_PARAMETER (0x841F) with mode 4 arrives, the
+ * framework invokes the callback and replies with GET_WIFI_PARAMETER_RESP:
+ *
+ *   Byte 0        : MODE (4)
+ *   Byte 1 ~ 2    : Param_data length (25)
+ *   Byte 3        : Status (0 = success, other = error code)
+ *   Byte 4 ~ 7    : Gyro offset X (dps, float, little-endian)
+ *   Byte 8 ~ 11   : Gyro offset Y (dps)
+ *   Byte 12 ~ 15  : Gyro offset Z (dps)
+ *   Byte 16 ~ 19  : Accel offset X (g, float, little-endian)
+ *   Byte 20 ~ 23  : Accel offset Y (g)
+ *   Byte 24 ~ 27  : Accel offset Z (g)
+ *
+ * Callback contract:
+ *   @param gyro_offset_dps[out]  : fill 3 floats, Gyro offset X/Y/Z in dps
+ *   @param accel_offset_g[out]   : fill 3 floats, Accel offset X/Y/Z in g
+ *   @return status byte (0 = success, other = error code)
+ *
+ * Note: the callback is executed synchronously in the UART command worker task,
+ * so a long calibration (e.g. ~13s of sampling) blocks that worker while running.
+ */
+typedef uint8_t (*gsensor_calib_cb_t)(float gyro_offset_dps[3], float accel_offset_g[3]);
+
+void uart_cmd_register_gsensor_calib_cb(gsensor_calib_cb_t cb);
+
 #endif //#ifndef __UART_CMD_H__

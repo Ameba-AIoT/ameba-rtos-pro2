@@ -102,6 +102,7 @@ list(
     ${CMAKE_CURRENT_LIST_DIR}/src/wlan_scenario.c
     ${CMAKE_CURRENT_LIST_DIR}/src/ai_glass_version.c
     ${CMAKE_CURRENT_LIST_DIR}/src/wifi_streaming_initialize.c
+    ${CMAKE_CURRENT_LIST_DIR}/src/common_basics/source/uart_cmd.c
 )
 
 #ENTRY for the project
@@ -121,6 +122,7 @@ list(
     ${CMAKE_CURRENT_LIST_DIR}/src/common_basics/include
     ${CMAKE_CURRENT_LIST_DIR}/src/spi
     ${CMAKE_CURRENT_LIST_DIR}/src/stabilize
+    ${CMAKE_CURRENT_LIST_DIR}/src/common_basics/source
 )
 
 list(
